@@ -98,6 +98,52 @@ def dog_frames():
     return [dog_frame(i / 6.0 * 2 * math.pi) for i in range(6)]
 
 
+METAL = Ramp(['#2a2d38', '#454a5a', '#6a7082', '#9aa1b3'], '#15171f')
+METAL_TOP = Ramp(['#5b6172', '#8088a0', '#aab2c8', '#d5dbea'], '#15171f')
+
+
+def vacuum_frame(i):
+    """Robotporszívó oldalnézetben: lapos korong, villogó lámpa, forgó kefe."""
+    W, H, g = 44, 18, 17
+    c = Canvas(W, H)
+    # test: lapos, lekerekített korong
+    body = c.ellipse(22, g - 5.5, 19.5, 6.0) & c.rect(0, 0, W, g - 1)
+    c.ball(body, 22, g - 7, 21, 8, METAL)
+    top = c.ellipse(22, g - 8.5, 17.5, 3.6)
+    c.ball(top, 22, g - 8.5, 17.5, 3.6, METAL_TOP, thr=(0.25, 0.45, 0.8))
+    # felső fedél gyűrűje és gombja
+    c.fill(c.ellipse(22, g - 9.0, 7.5, 1.9), METAL_TOP[1])
+    c.fill(c.ellipse(22, g - 9.3, 5.5, 1.3), METAL_TOP[3])
+    led = rgb('#7dff6a') if i % 2 == 0 else rgb('#2f8a2a')
+    c.px(21, g - 10, led); c.px(22, g - 10, led)
+    # lökhárító elöl (jobbra néz), piros szenzorcsík
+    bump = c.ellipse(34.5, g - 5.0, 7.5, 4.6) & body & (c.X > 33)
+    c.fill(bump, METAL[0])
+    c.pxs([(38, g - 7), (39, g - 6), (40, g - 5)], rgb('#ff5a5f') if i % 2 == 0 else rgb('#a8323c'))
+    # mérges "szemek" a kijelzőn
+    c.pxs([(29, g - 7), (30, g - 6), (33, g - 6), (34, g - 7)], rgb('#ffcf4d'))
+    # kerekek
+    for wx in (11, 30):
+        c.fill(c.rect(wx, g - 2, wx + 5, g), rgb('#101116'))
+        c.px(wx + 1 + (i % 2) * 2, g - 1, rgb('#5b6172'))
+    c.outline()
+    # forgó oldalkefe elöl
+    bx, by = 40, g - 1
+    spokes = [[(1, 0), (2, 0), (3, -1)], [(1, -1), (2, -2), (0, -1)], [(-1, 0), (1, 0), (2, 1)], [(1, 0), (2, -1), (3, 0)]][i % 4]
+    for (dx, dy) in spokes:
+        c.px(bx + dx, min(H - 1, by + dy), rgb('#ffd34d'))
+    # porfelhő hátul
+    if i % 2 == 0:
+        c.px(1, g - 2, (220, 210, 200, 180)); c.px(3, g - 4, (220, 210, 200, 120))
+    else:
+        c.px(2, g - 3, (220, 210, 200, 180)); c.px(0, g - 5, (220, 210, 200, 100))
+    return c
+
+
+def vacuum_frames():
+    return [vacuum_frame(i) for i in range(4)]
+
+
 def mouse_frame(i):
     W, H, g = 24, 16, 15
     c = Canvas(W, H)

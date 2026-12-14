@@ -6,19 +6,26 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
 
 ## Játszható prototípus
 
-- A cica magától sétál. Koppintás: **1. ugrás, 2. fordulás**, aztán megint ugrás, és így tovább.
+- A cica (Cinóber, becenevén Cini) magától sétál. Koppintás: **1. ugrás, 2. fordulás**, aztán megint
+  ugrás, és így tovább.
 - Ugrani és fordulni a levegőben is lehet, de az többe kerül.
 - **Energia:** magától lassan fogy, ugráskor többet, forduláskor kevesebbet. Energia nélkül a cica
   sétál tovább, de nem tud ugrani és fordulni. Jutifali: +14, egér: +30.
-- **9 élet:** kutyához érve egy szív elfogy. Leesés nem büntet, csak lejjebb kerülsz.
+- **9 élet:** a kutya 2 szívet, a robotporszívó 1 szívet sebez. Leesés nem büntet, csak lejjebb kerülsz.
 - **Pálya:** oldalra végtelen, felfelé végtelen, a kezdőszám (seed) minden játéknál új.
-- Zóna: panelházi lakások (földszint és emeletek).
+- **Kaparófák:** hosszú lapok (220–440 px), az oszlopaik összefüggő macskabútort alkotnak: az alsók
+  a padlón állnak, a magasabbak egy másik lapról indulnak.
+- **Emeletek:** minden emeletnek saját padlója van (alulról át lehet ugrani rajta, felülről megtart),
+  és minden emelet más szoba: Nagyi nappalija, Halas konyha, Macskadiszkó, Cicagaléria,
+  Állatorvosi rendelő, aztán elölről.
+- Cini mindig a lapok és padlók előtt látszik. Ha az ugrás tetején már csak kevés hiányzik egy lap
+  tetejéig, felkapaszkodik rá.
 
 Asztali gépen egérkattintással vagy a Szóköz billentyűvel lehet koppintani.
 
 ## Futtatás
 
-1. Töltsd le a Godot 4.7-et (Standard változat): https://godotengine.org/download
+1. Töltsd le a Godot 4.8-at (Standard változat): https://godotengine.org/download
 2. Indítsd el, a Projektkezelőben **Import** → válaszd ki a `project.godot` fájlt → **Import & Edit**.
 3. Jobb felül a ▶ (Play, F5) gombbal indul a játék.
 
@@ -33,12 +40,16 @@ látszanak, a képernyő közepe az enyészpont.
 | Mélység (arány) | Mi van ott |
 |---|---|
 | 0.12 | távoli panelházak |
-| 0.25 | felhők |
-| 0.75 | hátsó fal: tapéta, ablakok (átlátszó üveggel), képek, emelettáblák |
-| 0.80 | fali polcok |
-| 0.75 – 1.30 | a földszint padlója 23 szeletben (perspektivikus parketta) |
-| 0.96 – 1.04 | a kaparófák lapjai 7 szeletben (látszik a tetejük, aljuk, oldaluk) |
-| 1.00 | játéksík: cica, kutyák, jutifalik, egerek, oszlopok |
+| 0.25 | felhők (csak magasan, hogy sose kerüljenek a háztetők alá) |
+| 0.75 | hátsó fal: tapéta vagy csempe, ablakok (átlátszó üveggel), képek, emelettáblák |
+| 0.78 | padlón álló bútorok |
+| 0.80 | fali polcok és díszek, mennyezetről lógó tükörgömb |
+| 0.75 – 1.00 | az emeletek padlója 14 szeletben (felülről a burkolat, alulról a mennyezet látszik) |
+| 0.92 – 1.00 | a kaparófák lapjai 7 szeletben (látszik a tetejük, aljuk, oldaluk) |
+| 0.96 | a kaparófák oszlopai |
+| 1.00 | játéksík: cica, ellenségek, jutifalik, egerek |
+
+Semmi sincs 1.00-nál közelebb, ezért a cica soha nem kerül platform vagy padló mögé.
 
 A sprite-okat a réteg arányával visszaosztjuk (`depth.gd`), így a képernyőn minden
 rajzpixel egyforma méretű: 1 rajzpixel = 2 képernyőpixel a 720 széles alapnál.
@@ -57,8 +68,9 @@ python3 tools/art/make_art.py
 |---|---|
 | `tools/art/px.py` | a pixelgrafika-eszköztár |
 | `tools/art/cat.py` | a cica 16 képkockája (járás, ugrás, esés; éber és fáradt) |
-| `tools/art/critters.py` | kutya, egér, jutifali |
-| `tools/art/env.py` | kaparófák, fal, ablak, képek, polc, radiátor, város, felhők |
+| `tools/art/critters.py` | kutya, robotporszívó, egér, jutifali |
+| `tools/art/env.py` | kaparófák, a nagyi szobájának fala, ablaka, képei, város, felhők |
+| `tools/art/themes.py` | a szobatémák: falak, ablakok, képek, díszek, bútorok (`assets/themes/<id>/`) |
 | `tools/art/hud.py` | szívek, panelek, ikonok |
 
 Betűtípus: Press Start 2P (OFL), lásd `fonts/README.md`.
@@ -70,13 +82,16 @@ Betűtípus: Press Start 2P (OFL), lásd `fonts/README.md`.
 | `scripts/main.gd` | összerakja a jelenetet, kamera, koppintások |
 | `scripts/depth.gd` | mélységi rétegek kezelése |
 | `scripts/cat.gd` | cica: mozgás, energia, életek, animáció |
-| `scripts/level_generator.gd` | végtelen pálya cellákból, determinisztikus véletlennel |
-| `scripts/zones.gd` | zónák magasság szerint (ide jönnek: tető, szivárványföld, űr…) |
-| `scripts/wall_layer.gd` | hátsó fal és díszei |
-| `scripts/floor_layer.gd`, `floor_slice.gd` | a földszint padlója |
+| `scripts/level_generator.gd` | végtelen pálya szakaszokból: összefüggő macskabútorok, ellenségek, jutifalik |
+| `scripts/zones.gd` | emeletek és szobatémák táblázata, nehézségi esélyek |
+| `scripts/wall_layer.gd` | hátsó fal, témánként más képekkel, díszekkel, bútorokkal |
+| `scripts/floor_layer.gd`, `floor_slice.gd` | az emeletek padlója (parketta, csempe, villogó táncparkett) |
 | `scripts/sky_layer.gd` | égbolt, távoli város, felhők |
 | `scripts/pickup.gd` | jutifali és egér |
-| `scripts/dog.gd` | kutya ellenség |
+| `scripts/enemy.gd` | ellenségek táblázatból: kutya, robotporszívó |
 | `scripts/hud.gd` | szívek, energiacsík, következő koppintás jelző |
 
 A játékérzet számai (ugrásmagasság, energiaárak, sűrűség) a `cat.gd` és `zones.gd` elején vannak.
+
+Új szobatéma: egy új bejegyzés a `zones.gd` `THEMES` listájába és a képei a `tools/art/themes.py`-ba.
+Új ellenség: egy új sor az `enemy.gd` `TYPES` táblájába és egy sprite-lap.
