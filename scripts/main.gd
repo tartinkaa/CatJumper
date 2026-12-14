@@ -1,21 +1,28 @@
-## Fő jelenet: összerakja a világot, a cicát, a kamerát és a kijelzőt,
-## és kezeli a koppintásokat.
+## Fő jelenet: összerakja a mélységi rétegeket, a pályát, a cicát, a kamerát
+## és a kijelzőt, és kezeli a koppintásokat.
 extends Node2D
 
 const Cat := preload("res://scripts/cat.gd")
+const Depth := preload("res://scripts/depth.gd")
 const LevelGenerator := preload("res://scripts/level_generator.gd")
-const Background := preload("res://scripts/background.gd")
+const WallLayer := preload("res://scripts/wall_layer.gd")
+const FloorLayer := preload("res://scripts/floor_layer.gd")
+const SkyLayer := preload("res://scripts/sky_layer.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Zones := preload("res://scripts/zones.gd")
 
 const CAMERA_LOOK_UP := 180.0     # a cica a képernyő alsó felében legyen
 
+var depth: Node
 var world: Node2D
+var level: Node
+var wall: Node
+var floor_layer: Node
+var sky: Node
 var cat: CharacterBody2D
 var camera: Camera2D
 var ground: StaticBody2D
 var hud: Control
-var background: Node2D
 var started := false
 var game_over := false
 var best_height_m := 0
@@ -23,13 +30,34 @@ var best_height_m := 0
 
 func _ready() -> void:
 	randomize()
+	var seed_value := randi()
 
-	background = Background.new()
-	add_child(background)
-
-	world = LevelGenerator.new()
-	world.seed_value = randi()
+	world = Node2D.new()
 	add_child(world)
+	depth = Depth.new()
+	depth.world = world
+	add_child(depth)
+
+	sky = SkyLayer.new()
+	sky.depth = depth
+	add_child(sky)
+	sky.build()
+
+	wall = WallLayer.new()
+	wall.depth = depth
+	wall.seed_value = seed_value
+	add_child(wall)
+	wall.build()
+
+	floor_layer = FloorLayer.new()
+	floor_layer.depth = depth
+	add_child(floor_layer)
+	floor_layer.build()
+
+	level = LevelGenerator.new()
+	level.depth = depth
+	level.seed_value = seed_value
+	add_child(level)
 
 	# Végtelen padló: egy széles test, amely vízszintesen követi a cicát.
 	ground = StaticBody2D.new()
@@ -39,22 +67,23 @@ func _ready() -> void:
 	gshape.shape = grect
 	gshape.position = Vector2(0, 100)
 	ground.add_child(gshape)
-	add_child(ground)
+	world.add_child(ground)
 
 	cat = Cat.new()
 	cat.position = Vector2(0, -2)
+	cat.z_index = 1
 	cat.died.connect(_on_cat_died)
 	cat.action_failed.connect(_on_action_failed)
-	add_child(cat)
+	world.add_child(cat)
 	cat.set_physics_process(false)
 
 	camera = Camera2D.new()
 	camera.position = _camera_target()
 	add_child(camera)
 	camera.make_current()
-	background.camera = camera
 
 	var layer := CanvasLayer.new()
+	layer.layer = 3000
 	add_child(layer)
 	hud = Hud.new()
 	hud.cat = cat
@@ -76,8 +105,12 @@ func _camera_target() -> Vector2:
 
 
 func _update_view() -> void:
-	background.view_size = _view_size()
-	world.update_around(camera.get_screen_center_position(), _view_size())
+	var c := camera.get_screen_center_position()
+	var v := _view_size()
+	sky.update_around(c, v)
+	wall.update_around(c, v)
+	floor_layer.update_around(c, v)
+	level.update_around(c, v)
 
 
 func _physics_process(_delta: float) -> void:
@@ -90,7 +123,7 @@ func _process(delta: float) -> void:
 	var h := int(maxf(0.0, -cat.position.y) / 100.0)
 	best_height_m = maxi(best_height_m, h)
 	hud.best_height_m = best_height_m
-	hud.current_floor = maxi(0, floori(-cat.position.y / Zones.FLOOR_HEIGHT))
+	hud.current_floor = Zones.floor_of_y(cat.position.y)
 
 
 func _unhandled_input(event: InputEvent) -> void:

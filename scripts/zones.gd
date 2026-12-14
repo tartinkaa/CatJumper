@@ -4,8 +4,7 @@
 extends RefCounted
 
 const ROW_HEIGHT := 170.0      # két platformsor közti függőleges távolság (px)
-const ROWS_PER_FLOOR := 6      # ennyi platformsor egy panelházi emelet
-const FLOOR_HEIGHT := ROW_HEIGHT * ROWS_PER_FLOOR
+const FLOOR_HEIGHT := 1024.0   # egy emelet magassága (a fal 3 csempetömbje)
 
 static var _list: Array = []
 
@@ -16,10 +15,7 @@ static func all() -> Array:
 				"id": "interior",
 				"name": "Panelház",
 				"from_floor": 0,
-				"wall": Color("efe0bd"),
-				"wall_stripe": Color("e4d0a5"),
-				"slab": Color("9a958c"),
-				"platform_chance": 0.42,   # egy cellában lesz-e kaparófa
+				"platform_chance": 0.42,  # egy cellában lesz-e kaparófa
 				"treat_chance": 0.30,     # jutifali esélye platformonként
 				"mouse_chance": 0.08,     # egér esélye platformonként
 				"dog_chance": 0.16,       # kutya esélye (széles platformon)
@@ -36,8 +32,8 @@ static func for_floor(floor_index: int) -> Dictionary:
 			result = z
 	return result
 
-static func floor_of_row(row: int) -> int:
-	return floori(float(row) / ROWS_PER_FLOOR)
+static func floor_of_y(y: float) -> int:
+	return maxi(0, floori(-y / FLOOR_HEIGHT))
 
 static func for_row(row: int) -> Dictionary:
-	return for_floor(floor_of_row(row))
+	return for_floor(floor_of_y(-row * ROW_HEIGHT))
