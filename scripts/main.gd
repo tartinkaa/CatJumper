@@ -21,7 +21,6 @@ var floor_layer: Node
 var sky: Node
 var cat: CharacterBody2D
 var camera: Camera2D
-var ground: StaticBody2D
 var hud: Control
 var started := false
 var game_over := false
@@ -52,26 +51,15 @@ func _ready() -> void:
 	floor_layer = FloorLayer.new()
 	floor_layer.depth = depth
 	add_child(floor_layer)
-	floor_layer.build()
 
 	level = LevelGenerator.new()
 	level.depth = depth
 	level.seed_value = seed_value
 	add_child(level)
 
-	# Végtelen padló: egy széles test, amely vízszintesen követi a cicát.
-	ground = StaticBody2D.new()
-	var gshape := CollisionShape2D.new()
-	var grect := RectangleShape2D.new()
-	grect.size = Vector2(4000, 200)
-	gshape.shape = grect
-	gshape.position = Vector2(0, 100)
-	ground.add_child(gshape)
-	world.add_child(ground)
-
 	cat = Cat.new()
 	cat.position = Vector2(0, -2)
-	cat.z_index = 1
+	cat.z_index = 20            # Cini mindig minden platform és padló előtt látszik
 	cat.died.connect(_on_cat_died)
 	cat.action_failed.connect(_on_action_failed)
 	world.add_child(cat)
@@ -114,7 +102,7 @@ func _update_view() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	ground.position.x = cat.position.x
+	floor_layer.follow(cat.position.x)
 
 
 func _process(delta: float) -> void:
@@ -123,7 +111,8 @@ func _process(delta: float) -> void:
 	var h := int(maxf(0.0, -cat.position.y) / 100.0)
 	best_height_m = maxi(best_height_m, h)
 	hud.best_height_m = best_height_m
-	hud.current_floor = Zones.floor_of_y(cat.position.y)
+	hud.current_floor = Zones.floor_of_y(cat.position.y - 4.0)
+	hud.theme_name = Zones.theme(hud.current_floor)["name"]
 
 
 func _unhandled_input(event: InputEvent) -> void:

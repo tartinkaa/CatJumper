@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image
 from px import sheet
-import cat, critters, env, hud
+import cat, critters, env, hud, themes
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'assets'))
 os.makedirs(OUT, exist_ok=True)
@@ -25,19 +25,13 @@ def save(img, name):
 
 save(sheet(cat.frames(), cols=8), 'cat.png')
 save(sheet(critters.dog_frames()), 'dog.png')
+save(sheet(critters.vacuum_frames()), 'vacuum.png')
 save(sheet(critters.mouse_frames()), 'mouse.png')
 save(sheet(critters.treat_frames()), 'treat.png')
 save(env.pads_atlas(), 'pads.png')
-save(env.post(), 'post.png')
+save(env.post_body(), 'post_body.png')
+save(env.post_base(), 'post_base.png')
 save(env.toys(), 'toys.png')
-save(env.wallpaper_tile(), 'wall.png')
-save(env.window_block(), 'window.png')
-for i in range(3):
-    save(env.picture(i), f'picture{i}.png')
-save(env.shelf(), 'shelf.png')
-save(env.radiator(), 'radiator.png')
-save(env.trim_tile(), 'trim.png')
-save(env.baseboard_tile(), 'baseboard.png')
 save(env.sign_plate(), 'sign.png')
 save(env.skyline_tile(), 'skyline.png')
 save(env.clouds(), 'clouds.png')
@@ -46,6 +40,13 @@ save(hud.hearts_sheet(), 'hearts.png')
 save(hud.panels(), 'panels.png')
 save(hud.bar_fill(), 'bar_fill.png')
 save(hud.icons(), 'icons.png')
+
+# szobatémák: assets/themes/<id>/...
+for tid, files in themes.build_all().items():
+    os.makedirs(os.path.join(OUT, 'themes', tid), exist_ok=True)
+    for name, cv in files.items():
+        cv.image().save(os.path.join(OUT, 'themes', tid, name))
+    print(f'themes/{tid}: {len(files)} kép')
 
 # alkalmazásikon: a cica feje felnagyítva, színes háttéren
 f = cat.frame(0.0, 'walk', 'open').image().crop((22, 1, 46, 25))

@@ -1,4 +1,4 @@
-## A játékos: fehér arcú vörös cica.
+## A játékos: Cinóber (Cini), a fehér arcú vörös cica.
 ## Magától sétál; a koppintások felváltva ugrást, majd irányváltást jelentenek.
 extends CharacterBody2D
 
@@ -13,15 +13,16 @@ const ICONS := preload("res://assets/icons.png")
 const WALK_SPEED := 230.0
 const GRAVITY := 2000.0
 const JUMP_VELOCITY := 980.0    # ~240 px magas ugrás
-const MAX_FALL_SPEED := 1500.0
+const MAX_FALL_SPEED := 1300.0
+const LEDGE_HELP := 30.0        # ha az ugrás tetején ennyi hiányzik egy lap tetejéig, Cini felkapaszkodik rá
 
 # --- Energia ---
 const MAX_ENERGY := 100.0
-const DRAIN_PER_SEC := 0.8      # magától, lassan fogy
-const JUMP_COST := 7.0          # ugrás a földről
-const AIR_JUMP_COST := 12.0     # ugrás a levegőben (drágább)
-const TURN_COST := 2.5          # irányváltás a földön
-const AIR_TURN_COST := 4.0      # irányváltás a levegőben
+const DRAIN_PER_SEC := 0.4      # magától, lassan fogy
+const JUMP_COST := 5.0          # ugrás a földről
+const AIR_JUMP_COST := 9.0      # ugrás a levegőben (drágább)
+const TURN_COST := 2.0          # irányváltás a földön
+const AIR_TURN_COST := 3.0      # irányváltás a levegőben
 
 # --- Életek ---
 const MAX_HEARTS := 9
@@ -43,17 +44,19 @@ var alive := true
 var walk_phase := 0.0
 var _sprite: Sprite2D
 var _zzz: Sprite2D
+var _shape: CollisionShape2D
+var _was_rising := false
 
 
 func _ready() -> void:
 	add_to_group("cat")
 	floor_snap_length = 6.0
-	var shape := CollisionShape2D.new()
+	_shape = CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(52, 48)
-	shape.shape = rect
-	shape.position = Vector2(0, -24)
-	add_child(shape)
+	_shape.shape = rect
+	_shape.position = Vector2(0, -24)
+	add_child(_shape)
 
 	_sprite = Sprite2D.new()
 	_sprite.texture = SHEET
@@ -98,10 +101,10 @@ func add_energy(amount: float) -> void:
 	energy = minf(MAX_ENERGY, energy + amount)
 
 
-func hurt() -> void:
+func hurt(amount := 1) -> void:
 	if invuln > 0.0 or not alive:
 		return
-	hearts -= 1
+	hearts -= amount
 	invuln = HURT_INVULN
 	velocity.y = -520.0
 	hurt_taken.emit()
@@ -127,9 +130,29 @@ func _physics_process(delta: float) -> void:
 	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 	velocity.x = dir * WALK_SPEED
 	move_and_slide()
+	if _was_rising and velocity.y >= 0.0 and not is_on_floor():
+		_ledge_help()
+	_was_rising = velocity.y < 0.0
 	if is_on_floor():
 		walk_phase += delta * 11.0
 	_update_sprite()
+
+
+## Az ugrás tetőpontján: ha Cini már belelóg egy lapba vagy padlóba, és csak
+## kevés hiányzik a tetejéig, felhúzza magát rá (nem esik vissza rajta át).
+func _ledge_help() -> void:
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = _shape.shape
+	q.transform = Transform2D(0.0, global_position + _shape.position)
+	q.exclude = [get_rid()]
+	for hit in get_world_2d().direct_space_state.intersect_shape(q, 8):
+		var body: Object = hit["collider"]
+		if body is Node2D and body.is_in_group("oneway"):
+			var gap: float = global_position.y - body.global_position.y
+			if gap > 0.0 and gap <= LEDGE_HELP:
+				global_position.y = body.global_position.y
+				velocity.y = 0.0
+				return
 
 
 func _update_sprite() -> void:

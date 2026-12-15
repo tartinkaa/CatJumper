@@ -1,5 +1,7 @@
 ## Kilátás az ablakokon át: égbolt, távoli panelházak (0.12) és felhők (0.25).
 ## Minél távolabbi egy réteg, annál lassabban mozdul a kamerával.
+## Felhő csak olyan magasan van, ahol a képernyőn már soha nem kerülhet a
+## háztetők vonala alá (kb. a 3. emelettől látszanak, fent az égen).
 extends Node
 
 const SKY := preload("res://assets/sky.png")
@@ -10,6 +12,7 @@ const S_CITY := 0.12
 const S_CLOUD := 0.25
 const CITY_TOP := -1640.0          # a város teteje a réteg egységeiben
 const CLOUD_CELL := Vector2(1300, 1000)
+const CLOUD_TOP_ROW := -6            # e cellasor (y < -5000) alatt nincs felhő
 
 var depth: Node
 var _city: Sprite2D
@@ -53,7 +56,7 @@ func update_around(center: Vector2, view: Vector2) -> void:
 	var x0 := floori((center.x - half.x) / CLOUD_CELL.x) - 1
 	var x1 := floori((center.x + half.x) / CLOUD_CELL.x) + 1
 	var y0 := floori((center.y - half.y) / CLOUD_CELL.y) - 1
-	var y1 := floori((center.y + half.y) / CLOUD_CELL.y) + 1
+	var y1 := mini(CLOUD_TOP_ROW, floori((center.y + half.y) / CLOUD_CELL.y) + 1)
 	for cy in range(y0, y1 + 1):
 		for cx in range(x0, x1 + 1):
 			var k := Vector2i(cx, cy)

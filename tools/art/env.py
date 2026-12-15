@@ -11,9 +11,9 @@ FABRICS = [
     Ramp(['#1f5e63', '#2f8a86', '#52b3a4', '#8fdcc4'], '#12383d'),   # türkiz
     Ramp(['#8c3b4a', '#c25a63', '#e58a84', '#ffc0ad'], '#4f1d2a'),   # lazac
 ]
-PAD_WIDTHS = [60, 70, 80, 90, 100, 110]
+PAD_WIDTHS = [110, 130, 150, 180, 220]
 PAD_H = 12
-PAD_CELL_W = 112
+PAD_CELL_W = 224
 SISAL = Ramp(['#8a6230', '#b98d4c', '#dcb876', '#f3dca4'], '#4a3216')
 WOOD = Ramp(['#5a3a20', '#80552f', '#a87644', '#c99a63'], '#33200f')
 
@@ -90,30 +90,35 @@ def pads_atlas():
     return out
 
 
-def post():
-    """Szizálkötéllel tekert oszlop, alul fa talppal."""
-    w, h = 18, 46
+def post_body():
+    """Szizálkötéllel tekert oszlop függőlegesen csempézhető darabja (18x12)."""
+    w, h = 18, 12
     c = Canvas(w, h)
     x0, x1 = 3, 15
-    body = c.rect(x0, 0, x1, h - 5)
-    c.tube(body, (x0 + x1) / 2, 0, (x0 + x1) / 2, h, 6.0, SISAL, thr=(0.28, 0.5, 0.86))
-    # kötélmenetek: ferde sötét vonalak
-    for y in range(-4, h, 4):
+    body = c.rect(x0, 0, x1, h)
+    c.tube(body, (x0 + x1) / 2, -5, (x0 + x1) / 2, h + 5, 6.0, SISAL, thr=(0.28, 0.5, 0.86))
+    # kötélmenetek: ferde sötét vonalak, 4 pixelenként ismétlődnek
+    for y in range(-8, h + 8, 4):
         for x in range(x0, x1):
             yy = y + (x - x0) // 3
-            if 0 <= yy < h - 5:
+            if 0 <= yy < h:
                 cur = tuple(int(v) for v in c.a[yy, x])
                 idx = SISAL.t.index(cur) if cur in SISAL.t else 1
                 c.px(x, yy, SISAL[max(0, idx - 1)])
-    c.fill(c.rect(x0 - 1, 0, x0, h - 5), SISAL.line)
-    c.fill(c.rect(x1, 0, x1 + 1, h - 5), SISAL.line)
-    # talp
-    base = c.rect(0, h - 5, w, h)
-    c.fill(base, WOOD.line)
-    c.fill(c.rect(1, h - 4, w - 1, h - 1), WOOD[2])
-    c.fill(c.rect(1, h - 4, w - 1, h - 3), WOOD[3])
+    c.fill(c.rect(x0 - 1, 0, x0, h), SISAL.line)
+    c.fill(c.rect(x1, 0, x1 + 1, h), SISAL.line)
+    return c
+
+
+def post_base():
+    """Az oszlop fa talpa (18x5)."""
+    w, h = 18, 5
+    c = Canvas(w, h)
+    c.fill(c.rect(0, 0, w, h), WOOD.line)
+    c.fill(c.rect(1, 1, w - 1, h - 1), WOOD[2])
+    c.fill(c.rect(1, 1, w - 1, 2), WOOD[3])
     c.fill(c.rect(1, h - 2, w - 1, h - 1), WOOD[1])
-    for (x, y) in ((0, h - 5), (w - 1, h - 5), (0, h - 1), (w - 1, h - 1)):
+    for (x, y) in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
         c.a[y, x] = (0, 0, 0, 0)
     return c
 
@@ -192,21 +197,26 @@ FRAME = Ramp(['#b8ac98', '#ddd3c2', '#f4eee2', '#ffffff'], '#5c5143')
 CURTAIN = Ramp(['#8a2f3a', '#b84a50', '#dc6e68', '#f59a8a'], '#4d1820')
 
 
-def window_block():
-    """3x4 csempényi fal, benne ablak átlátszó üveggel, függönnyel, párkánnyal."""
-    c = tiled(wallpaper_tile(), 3, 4)
-    W, Hh = c.w, c.h   # 96 x 128
+def window_base(tile=None, shadow=None, frame=FRAME, knob='#8a7a5a'):
+    """3x4 csempényi fal, benne ablak átlátszó üveggel és párkánnyal (függöny nélkül).
+
+    Visszaadja a vásznat és az üveg téglalapját (x0, x1, y0, y1).
+    """
+    tile = tile if tile is not None else wallpaper_tile()
+    c = Canvas(96, 128)
+    c.a[:, :] = np.tile(tile.a, (128 // tile.h + 1, 96 // tile.w + 1, 1))[:128, :96]
+    shadow = rgb(shadow) if shadow else rgb(WALL[0])
     x0, x1, y0, y1 = 20, 76, 18, 98
     # árnyék a keret körül a falon
-    c.fill(c.rect(x0 - 5, y0 - 5, x1 + 5, y1 + 5), rgb(WALL[0]))
+    c.fill(c.rect(x0 - 5, y0 - 5, x1 + 5, y1 + 5), shadow)
     # külső keret
-    c.fill(c.rect(x0 - 4, y0 - 4, x1 + 4, y1 + 4), FRAME.line)
-    c.fill(c.rect(x0 - 3, y0 - 3, x1 + 3, y1 + 3), FRAME[2])
-    c.fill(c.rect(x0 - 3, y0 - 3, x1 + 3, y0 - 2), FRAME[3])
-    c.fill(c.rect(x0 - 3, y0 - 3, x0 - 2, y1 + 3), FRAME[3])
-    c.fill(c.rect(x1 + 2, y0 - 3, x1 + 3, y1 + 3), FRAME[1])
-    c.fill(c.rect(x0 - 3, y1 + 2, x1 + 3, y1 + 3), FRAME[1])
-    c.fill(c.rect(x0 - 1, y0 - 1, x1 + 1, y1 + 1), FRAME.line)
+    c.fill(c.rect(x0 - 4, y0 - 4, x1 + 4, y1 + 4), frame.line)
+    c.fill(c.rect(x0 - 3, y0 - 3, x1 + 3, y1 + 3), frame[2])
+    c.fill(c.rect(x0 - 3, y0 - 3, x1 + 3, y0 - 2), frame[3])
+    c.fill(c.rect(x0 - 3, y0 - 3, x0 - 2, y1 + 3), frame[3])
+    c.fill(c.rect(x1 + 2, y0 - 3, x1 + 3, y1 + 3), frame[1])
+    c.fill(c.rect(x0 - 3, y1 + 2, x1 + 3, y1 + 3), frame[1])
+    c.fill(c.rect(x0 - 1, y0 - 1, x1 + 1, y1 + 1), frame.line)
     # üveg: átlátszó, halvány kékes árnyalat és csillanások
     c.a[y0:y1, x0:x1] = (190, 225, 245, 46)
     for k in range(0, 80):
@@ -218,27 +228,38 @@ def window_block():
     # osztók
     mx = (x0 + x1) // 2
     my = y0 + 28
-    for (ra, rb) in ((c.rect(mx - 2, y0, mx + 2, y1), 'v'), (c.rect(x0, my - 2, x1, my + 2), 'h')):
-        c.fill(ra, FRAME.line)
-    c.fill(c.rect(mx - 1, y0, mx + 1, y1), FRAME[2]); c.fill(c.rect(mx - 1, y0, mx, y1), FRAME[3])
-    c.fill(c.rect(x0, my - 1, x1, my + 1), FRAME[2]); c.fill(c.rect(x0, my - 1, x1, my), FRAME[3])
+    for ra in (c.rect(mx - 2, y0, mx + 2, y1), c.rect(x0, my - 2, x1, my + 2)):
+        c.fill(ra, frame.line)
+    c.fill(c.rect(mx - 1, y0, mx + 1, y1), frame[2]); c.fill(c.rect(mx - 1, y0, mx, y1), frame[3])
+    c.fill(c.rect(x0, my - 1, x1, my + 1), frame[2]); c.fill(c.rect(x0, my - 1, x1, my), frame[3])
     # kilincs
-    c.pxs([(mx + 3, my + 20), (mx + 4, my + 20), (mx + 3, my + 21), (mx + 3, my + 22)], rgb('#8a7a5a'))
+    c.pxs([(mx + 3, my + 20), (mx + 4, my + 20), (mx + 3, my + 21), (mx + 3, my + 22)], rgb(knob))
     # párkány
-    c.fill(c.rect(x0 - 8, y1 + 4, x1 + 8, y1 + 10), FRAME.line)
-    c.fill(c.rect(x0 - 7, y1 + 5, x1 + 7, y1 + 9), FRAME[2])
-    c.fill(c.rect(x0 - 7, y1 + 5, x1 + 7, y1 + 6), FRAME[3])
-    c.fill(c.rect(x0 - 7, y1 + 8, x1 + 7, y1 + 9), FRAME[1])
-    c.fill(c.rect(x0 - 6, y1 + 10, x1 + 6, y1 + 12), rgb(WALL[0]))
-    # karnis
-    rod = Ramp(['#4a2f1a', '#6e4826', '#94673a', '#b98a55'], '#2b1a0c')
+    c.fill(c.rect(x0 - 8, y1 + 4, x1 + 8, y1 + 10), frame.line)
+    c.fill(c.rect(x0 - 7, y1 + 5, x1 + 7, y1 + 9), frame[2])
+    c.fill(c.rect(x0 - 7, y1 + 5, x1 + 7, y1 + 6), frame[3])
+    c.fill(c.rect(x0 - 7, y1 + 8, x1 + 7, y1 + 9), frame[1])
+    c.fill(c.rect(x0 - 6, y1 + 10, x1 + 6, y1 + 12), shadow)
+    return c, (x0, x1, y0, y1)
+
+
+ROD = Ramp(['#4a2f1a', '#6e4826', '#94673a', '#b98a55'], '#2b1a0c')
+
+
+def curtain_rod(c, geom, rod=ROD):
+    x0, x1, y0, y1 = geom
     c.fill(c.rect(x0 - 14, y0 - 11, x1 + 14, y0 - 7), rod.line)
     c.fill(c.rect(x0 - 13, y0 - 10, x1 + 13, y0 - 8), rod[2])
     c.fill(c.rect(x0 - 13, y0 - 10, x1 + 13, y0 - 9), rod[3])
     for fx in (x0 - 15, x1 + 14):
         b = c.ellipse(fx + 0.5, y0 - 9, 2.6, 2.6)
         c.ball(b, fx + 0.5, y0 - 9, 2.6, 2.6, rod)
-    # függönyök: redőzött sávok, alul hullámos szegély
+
+
+def drapes(c, geom, curtain=CURTAIN, rod=ROD, ring='#e9d28a', ring_d='#b3963f'):
+    """Karnis és kétoldali, redőzött függöny hullámos szegéllyel."""
+    x0, x1, y0, y1 = geom
+    curtain_rod(c, geom, rod)
     for side in (0, 1):
         cx0 = x0 - 12 if side == 0 else x1 - 4
         cw = 16
@@ -247,14 +268,20 @@ def window_block():
             fold = [2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 1, 2, 3, 2, 1, 0][i]
             yb = y1 + 14 + (1 if i % 4 in (1, 2) else 0)
             for y in range(y0 - 7, yb):
-                c.px(x, y, CURTAIN[fold])
-            c.px(x, yb, CURTAIN.line)
-            c.px(x, yb - 1, CURTAIN[0])
+                c.px(x, y, curtain[fold])
+            c.px(x, yb, curtain.line)
+            c.px(x, yb - 1, curtain[0])
         for y in range(y0 - 7, y1 + 15):
-            c.px(cx0 - 1, y, CURTAIN.line); c.px(cx0 + cw, y, CURTAIN.line)
+            c.px(cx0 - 1, y, curtain.line); c.px(cx0 + cw, y, curtain.line)
         # karikák
         for i in range(1, cw, 4):
-            c.px(cx0 + i, y0 - 8, rgb('#e9d28a')); c.px(cx0 + i, y0 - 7, rgb('#b3963f'))
+            c.px(cx0 + i, y0 - 8, rgb(ring)); c.px(cx0 + i, y0 - 7, rgb(ring_d))
+
+
+def window_block():
+    """A nagyi ablaka: krémszín keret, piros függöny."""
+    c, geom = window_base()
+    drapes(c, geom)
     return c
 
 

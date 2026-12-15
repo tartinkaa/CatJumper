@@ -1,0 +1,75 @@
+## Ellenség, amely egy platformon vagy a padlón járőrözik.
+## Típusok: kutya (2 szívet sebez), robotporszívó (1 szívet sebez).
+## Új ellenség: egy új bejegyzés a TYPES táblába és egy sprite-lap.
+extends Area2D
+
+const TYPES := {
+	"dog": {
+		"sheet": preload("res://assets/dog.png"), "hframes": 6,
+		"frame_size": Vector2(50, 38), "feet_row": 36,
+		"speed_min": 70.0, "speed_max": 110.0, "anim": 0.11,
+		"damage": 2, "box": Vector2(60, 40),
+	},
+	"vacuum": {
+		"sheet": preload("res://assets/vacuum.png"), "hframes": 4,
+		"frame_size": Vector2(44, 18), "feet_row": 17,
+		"speed_min": 120.0, "speed_max": 160.0, "anim": 0.09,
+		"damage": 1, "box": Vector2(66, 22),
+	},
+}
+
+var kind := "dog"
+var left_x := -60.0
+var right_x := 60.0
+var speed := 85.0
+var dir := 1
+var damage := 1
+var _anim := 0.1
+var _phase := 0.0
+var _sprite: Sprite2D
+
+
+func setup(k: String, lx: float, rx: float) -> void:
+	kind = k
+	left_x = lx
+	right_x = rx
+
+
+func _ready() -> void:
+	var t: Dictionary = TYPES[kind]
+	dir = 1 if randf() < 0.5 else -1
+	speed = randf_range(t["speed_min"], t["speed_max"])
+	damage = t["damage"]
+	_anim = t["anim"]
+	var box: Vector2 = t["box"]
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = box
+	shape.shape = rect
+	shape.position = Vector2(0, -box.y * 0.5 - 2.0)
+	add_child(shape)
+
+	var fs: Vector2 = t["frame_size"]
+	_sprite = Sprite2D.new()
+	_sprite.texture = t["sheet"]
+	_sprite.hframes = t["hframes"]
+	_sprite.centered = false
+	_sprite.offset = Vector2(-fs.x * 0.5, -float(t["feet_row"]))
+	_sprite.scale = Vector2(2, 2)
+	add_child(_sprite)
+
+
+func _physics_process(delta: float) -> void:
+	position.x += dir * speed * delta
+	if position.x > right_x:
+		position.x = right_x
+		dir = -1
+	elif position.x < left_x:
+		position.x = left_x
+		dir = 1
+	_phase += delta * speed * _anim
+	_sprite.frame = int(_phase) % _sprite.hframes
+	_sprite.flip_h = dir < 0
+	for b in get_overlapping_bodies():
+		if b.is_in_group("cat"):
+			b.hurt(damage)

@@ -1,131 +1,273 @@
 ## Véletlen, de determinisztikus pályagenerátor.
-## A világ cellákra van osztva (oszlop = cx, platformsor = row). Minden cella
-## tartalma a (seed, cx, row) hármasból jön, így ugyanoda visszatérve ugyanaz a
-## pálya fogad. Oldalra és felfelé végtelen; a cellák csak a kamera közelében
-## léteznek. A zóna-beállításokat a sor magassága alapján olvassa.
 ##
-## Egy kaparófa lapja 7 mélységi szeletből áll (lásd depth.gd), ettől látszik
-## térbelinek: felülről a teteje, alulról az alja, oldalról az éle is látható.
+## A világ 960 px széles szakaszokra és 1024 px magas emeletekre oszlik. Egy
+## (szakasz, emelet) páros tartalma csak a (seed, szakasz, emelet) hármastól
+## függ, így ugyanoda visszatérve ugyanaz a pálya fogad, és oldalra, felfelé
+## végtelen.
+##
+## Egy szakaszban "macskabútorok" épülnek az emelet padlójáról felfelé:
+## - az alsó két sor lapjainak oszlopa leérhet a padlóig,
+## - a magasabb lapok oszlopa mindig egy alattuk lévő lapról indul,
+## - minden szakaszban van egy főtorony, amely a padlótól a legfelső sorig ér,
+##   így mindig fel lehet jutni a következő emeletre.
+##
+## A lapok a játéksíktól (1.0) hátrafelé nyúlnak (lásd depth.gd): elöl a
+## részletes homloklap, mögötte a tető, az alj és az oldal szeletei. Cini és
+## minden szereplő a játéksíkon van, tehát mindig a lapok előtt látszik.
 extends Node
 
 const Zones := preload("res://scripts/zones.gd")
 const Pickup := preload("res://scripts/pickup.gd")
-const Dog := preload("res://scripts/dog.gd")
+const Enemy := preload("res://scripts/enemy.gd")
 
 const PADS := preload("res://assets/pads.png")
-const POST := preload("res://assets/post.png")
+const POST_BODY := preload("res://assets/post_body.png")
+const POST_BASE := preload("res://assets/post_base.png")
 const TOYS := preload("res://assets/toys.png")
 
-const CELL_W := 240.0
+const SECTION_W := 960.0
+const SECTION_MARGIN := 30.0
+const ROWS := Zones.ROWS_PER_FLOOR - 1            # 5 lapsor emeletenként
 const ROW_H := Zones.ROW_HEIGHT
-const SPAWN_SAFE_CELLS := 1      # a kezdőhely körül nincs kutya
+const MIN_GAP := 110.0                            # egy sorban két lap között legalább ennyi hely
+const MIN_OVERLAP := 96.0                         # egy lap és a tartója legalább ennyit fedjen át
+const LOW_ROWS := 2                               # eddig a sorig érhet le oszlop a padlóra
+const MAX_POST_ROWS := 2                          # egy oszlop legfeljebb ennyi sort hidal át
 
-const PAD_WIDTHS_ART := [60, 70, 80, 90, 100, 110]    # rajzpixelben; a világban ennek kétszerese
+const PAD_WIDTHS_ART := [110, 130, 150, 180, 220] # rajzpixel; a világban a kétszerese (220–440 px)
 const PAD_H_ART := 12
-const PAD_CELL_W := 112
+const PAD_CELL_W := 224
 const PAD_COLORS := 3
-const PAD_SLICES := [0.961, 0.974, 0.987, 1.0, 1.013, 1.026, 1.039]
+const PAD_SLICES := [0.922, 0.935, 0.948, 0.961, 0.974, 0.987, 1.0]
+const POST_S := 0.961                             # az oszlopok a lap mélységének közepén állnak
+const SPAWN_SAFE_X := 520.0                       # a kezdőhely körül nincs ellenség
 
 var seed_value := 0
 var depth: Node
-var _cells := {}          # Vector2i -> Array[Node]
+var _sections := {}       # Vector2i(szakasz, emelet) -> Array[Node]
 var _collected := {}      # felvett jutifalik kulcsai
 
 
-func _rng(cx: int, row: int, salt := 0) -> RandomNumberGenerator:
+func _rng(section: int, story: int, salt := 0) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
-	r.seed = hash([seed_value, cx, row, salt])
+	r.seed = hash([seed_value, section, story, salt])
 	return r
 
 
-static func row_y(row: int) -> float:
-	return -row * ROW_H
-
-
 func update_around(center: Vector2, view: Vector2) -> void:
-	var x0 := floori((center.x - view.x * 0.5) / CELL_W) - 2
-	var x1 := floori((center.x + view.x * 0.5) / CELL_W) + 2
-	var r0 := maxi(0, floori(-(center.y + view.y * 0.5) / ROW_H) - 2)
-	var r1 := floori(-(center.y - view.y * 0.5) / ROW_H) + 3
-	for row in range(r0, r1 + 1):
-		for cx in range(x0, x1 + 1):
-			var k := Vector2i(cx, row)
-			if not _cells.has(k):
-				_cells[k] = _make_cell(cx, row)
-	# távoli cellák törlése
-	for k in _cells.keys():
-		if k.x < x0 - 2 or k.x > x1 + 2 or k.y < r0 - 2 or k.y > r1 + 2:
-			for n in _cells[k]:
+	var c0 := floori((center.x - view.x * 0.5) / SECTION_W) - 1
+	var c1 := floori((center.x + view.x * 0.5) / SECTION_W) + 1
+	var f0 := maxi(0, floori(-(center.y + view.y) / Zones.FLOOR_HEIGHT))
+	var f1 := maxi(0, floori(-(center.y - view.y) / Zones.FLOOR_HEIGHT))
+	for f in range(f0, f1 + 1):
+		for c in range(c0, c1 + 1):
+			var k := Vector2i(c, f)
+			if not _sections.has(k):
+				_sections[k] = _build_section(c, f)
+	for k in _sections.keys():
+		if k.x < c0 - 1 or k.x > c1 + 1 or k.y < f0 - 1 or k.y > f1 + 1:
+			for n in _sections[k]:
 				if is_instance_valid(n):
 					n.queue_free()
-			_cells.erase(k)
+			_sections.erase(k)
 
 
-func _make_cell(cx: int, row: int) -> Array:
-	var nodes: Array = []
-	var zone: Dictionary = Zones.for_row(row)
-	var rng := _rng(cx, row)
-	var near_spawn := absi(cx) <= SPAWN_SAFE_CELLS and row <= 1
+# ---------------------------------------------------------------- tervezés
 
-	if row == 0:
-		# A padló maga végtelen (lásd floor_layer.gd); itt csak tárgyak és kutyák jönnek.
-		var gx := cx * CELL_W + CELL_W * 0.5
-		if not near_spawn and rng.randf() < float(zone["dog_chance"]) * 0.8:
-			nodes.append(_add_dog(gx, 0.0, cx * CELL_W + 30.0, (cx + 1) * CELL_W - 30.0))
-		elif rng.randf() < float(zone["treat_chance"]) * 0.7:
-			_add_pickup(nodes, "treat", Vector2(gx, -30), cx, row)
-		return nodes
+## Egy szakasz lapjainak terve: szótárak listája (x, y, w, wi, row, support).
+## A support a tartó lap indexe a listában, vagy -1, ha a padlóról indul.
+func plan_section(section: int, story: int) -> Array:
+	var rng := _rng(section, story)
+	var left := section * SECTION_W + SECTION_MARGIN
+	var right := (section + 1) * SECTION_W - SECTION_MARGIN
+	var base_y := Zones.floor_y(story)
+	var pads: Array = []
 
-	# Minden 3 cellás csoportban legalább egy kaparófa legyen, hogy mindig legyen hova ugrani.
-	var group := floori(cx / 3.0)
-	var forced_idx := _rng(group, row, 7).randi_range(0, 2)
-	var forced := posmod(cx, 3) == forced_idx
-	if not forced and rng.randf() >= float(zone["platform_chance"]):
-		return nodes
+	# 1) főtorony: a padlótól a legfelső sorig, cikcakkban
+	var x := rng.randf_range(left + 240.0, right - 240.0)
+	_grow_tower(pads, rng, x, 1, ROWS, left, right, base_y)
 
-	var wi := rng.randi_range(0, PAD_WIDTHS_ART.size() - 1)
-	var w: float = PAD_WIDTHS_ART[wi] * depth.PX
-	var x := cx * CELL_W + rng.randf_range(w * 0.5 - 10.0, CELL_W - w * 0.5 + 10.0)
-	var y := row_y(row) + rng.randf_range(-14.0, 14.0)
-	x = roundf(x * 0.5) * 2.0
+	# 2) melléktorony a szakasz másik felében, alacsonyabb
+	if rng.randf() < 0.8:
+		var mid := (left + right) * 0.5
+		var x2 := rng.randf_range(left + 130.0, mid - 60.0) if x > mid else rng.randf_range(mid + 60.0, right - 130.0)
+		_grow_tower(pads, rng, x2, 1, rng.randi_range(2, 4), left, right, base_y)
+
+	# 3) néhány ág: egy meglévő lapról kinövő újabb lap
+	for i in rng.randi_range(0, 2):
+		if pads.is_empty():
+			break
+		var from: int = rng.randi_range(0, pads.size() - 1)
+		var row: int = pads[from]["row"] + 1
+		if row > ROWS:
+			continue
+		_try_add(pads, rng, from, row, 1.0 if rng.randf() < 0.5 else -1.0, left, right, base_y)
+	return pads
+
+
+func _grow_tower(pads: Array, rng: RandomNumberGenerator, x: float, first_row: int, last_row: int, left: float, right: float, base_y: float) -> void:
+	var dir := 1.0 if rng.randf() < 0.5 else -1.0
+	var prev := -1
+	for row in range(first_row, last_row + 1):
+		var idx := -1
+		if prev < 0:
+			idx = _place(pads, rng, x, row, -1, left, right, base_y)
+		else:
+			idx = _try_add(pads, rng, prev, row, dir, left, right, base_y)
+			if idx < 0:
+				idx = _try_add(pads, rng, prev, row, -dir, left, right, base_y)
+		if idx < 0:
+			return
+		prev = idx
+		if rng.randf() < 0.65:
+			dir = -dir
+
+
+## Új lap egy tartó lap fölé, oldalra eltolva, de átfedésben vele.
+func _try_add(pads: Array, rng: RandomNumberGenerator, support: int, row: int, dir: float, left: float, right: float, base_y: float) -> int:
+	var sup: Dictionary = pads[support]
+	for attempt in 4:
+		var wi := rng.randi_range(0, PAD_WIDTHS_ART.size() - 1)
+		var w: float = PAD_WIDTHS_ART[wi] * 2.0
+		var max_shift: float = (sup["w"] + w) * 0.5 - MIN_OVERLAP
+		var cx: float = sup["x"] + dir * rng.randf_range(0.3, 1.0) * max_shift
+		var idx := _place(pads, rng, cx, row, support, left, right, base_y, wi)
+		if idx >= 0:
+			return idx
+	return -1
+
+
+## Lap elhelyezése, ha belefér a szakaszba és nem ér hozzá a sor más lapjaihoz.
+func _place(pads: Array, rng: RandomNumberGenerator, cx: float, row: int, support: int, left: float, right: float, base_y: float, wi := -1) -> int:
+	if wi < 0:
+		wi = rng.randi_range(0, PAD_WIDTHS_ART.size() - 1)
+	var w: float = PAD_WIDTHS_ART[wi] * 2.0
+	cx = clampf(cx, left + w * 0.5, right - w * 0.5)
+	cx = roundf(cx * 0.5) * 2.0
+	for p in pads:
+		if p["row"] == row and absf(p["x"] - cx) < (p["w"] + w) * 0.5 + MIN_GAP:
+			return -1
+	if support >= 0:
+		var sup: Dictionary = pads[support]
+		var overlap: float = minf(sup["x"] + sup["w"] * 0.5, cx + w * 0.5) - maxf(sup["x"] - sup["w"] * 0.5, cx - w * 0.5)
+		if overlap < MIN_OVERLAP:
+			return -1
+	var y := base_y - row * ROW_H + rng.randf_range(-8.0, 8.0)
 	y = roundf(y * 0.5) * 2.0
-	_add_platform(nodes, x, y, wi, rng.randi_range(0, PAD_COLORS - 1), rng.randi_range(0, 2))
+	pads.append({"x": cx, "y": y, "w": w, "wi": wi, "row": row, "support": support})
+	return pads.size() - 1
 
-	if not near_spawn and row >= 2 and w >= 160.0 and rng.randf() < float(zone["dog_chance"]):
-		nodes.append(_add_dog(x, y, x - w * 0.5 + 34.0, x + w * 0.5 - 34.0))
-	elif rng.randf() < float(zone["mouse_chance"]):
-		_add_pickup(nodes, "mouse", Vector2(x + rng.randf_range(-w * 0.25, w * 0.25), y), cx, row)
-	elif rng.randf() < float(zone["treat_chance"]):
-		_add_pickup(nodes, "treat", Vector2(x + rng.randf_range(-w * 0.3, w * 0.3), y - 34), cx, row)
+
+## Mi van egy lap alatt az adott x-en: a legfelső alatta lévő lap indexe,
+## vagy -1, ha csak a padló.
+func _below(pads: Array, index: int, px: float) -> int:
+	var best := -1
+	for i in pads.size():
+		if i == index:
+			continue
+		var p: Dictionary = pads[i]
+		if p["row"] < pads[index]["row"] and absf(p["x"] - px) < p["w"] * 0.5 - 14.0:
+			if best < 0 or p["row"] > pads[best]["row"]:
+				best = i
+	return best
+
+
+## Egy lap oszlopai: [{x, bottom}] – csak ahol van mire támaszkodni.
+func plan_posts(pads: Array, index: int, base_y: float) -> Array:
+	var p: Dictionary = pads[index]
+	var posts: Array = []
+	for px in [p["x"] - p["w"] * 0.30, p["x"] + p["w"] * 0.30]:
+		var b := _below(pads, index, px)
+		if b >= 0:
+			if p["row"] - pads[b]["row"] <= MAX_POST_ROWS:
+				posts.append({"x": px, "bottom": pads[b]["y"]})
+		elif p["row"] <= LOW_ROWS:
+			posts.append({"x": px, "bottom": base_y})
+	if posts.is_empty() and p["support"] >= 0:
+		# egyik szokásos hely sem jó: az oszlop a tartó lappal közös rész közepére kerül
+		var sup: Dictionary = pads[p["support"]]
+		var a := maxf(sup["x"] - sup["w"] * 0.5, p["x"] - p["w"] * 0.5)
+		var b2 := minf(sup["x"] + sup["w"] * 0.5, p["x"] + p["w"] * 0.5)
+		posts.append({"x": (a + b2) * 0.5, "bottom": sup["y"]})
+	return posts
+
+
+# ---------------------------------------------------------------- építés
+
+func _build_section(section: int, story: int) -> Array:
+	var nodes: Array = []
+	var rules: Dictionary = Zones.rules(story)
+	var rng := _rng(section, story, 99)
+	var base_y := Zones.floor_y(story)
+	var pads := plan_section(section, story)
+
+	for i in pads.size():
+		var p: Dictionary = pads[i]
+		_add_platform(nodes, p, plan_posts(pads, i, base_y), rng.randi_range(0, PAD_COLORS - 1), rng.randi_range(0, 2))
+		var safe: bool = story == 0 and absf(p["x"]) < SPAWN_SAFE_X and p["row"] <= 2
+		var roll := rng.randf()
+		if not safe and p["w"] >= 260.0 and roll < float(rules["enemy_on_platform"]):
+			var kind := "dog" if rng.randf() < float(rules["dog_share"]) else "vacuum"
+			nodes.append(_add_enemy(kind, p["x"], p["y"], p["x"] - p["w"] * 0.5 + 40.0, p["x"] + p["w"] * 0.5 - 40.0))
+		elif rng.randf() < float(rules["mouse_chance"]):
+			_add_pickup(nodes, "mouse", Vector2(p["x"] + rng.randf_range(-0.25, 0.25) * p["w"], p["y"]), "%d:%d:%d" % [section, story, i])
+		elif rng.randf() < float(rules["treat_chance"]):
+			var tx: float = p["x"] + rng.randf_range(-0.3, 0.3) * p["w"]
+			_add_pickup(nodes, "treat", Vector2(tx, p["y"] - 36.0), "%d:%d:%d" % [section, story, i])
+			if p["w"] >= 360.0 and rng.randf() < 0.5:
+				_add_pickup(nodes, "treat", Vector2(tx + (70.0 if tx < p["x"] else -70.0), p["y"] - 36.0), "%d:%d:%db" % [section, story, i])
+
+	# a padlón: szakaszonként két hely ellenségnek vagy jutifalinak
+	for slot in 2:
+		var sx := section * SECTION_W + SECTION_W * (0.25 + 0.5 * slot)
+		var safe2 := story == 0 and absf(sx) < SPAWN_SAFE_X + 200.0
+		var roll2 := rng.randf()
+		if not safe2 and roll2 < float(rules["enemy_on_floor"]):
+			var kind2 := "dog" if rng.randf() < float(rules["dog_share"]) else "vacuum"
+			nodes.append(_add_enemy(kind2, sx, base_y, sx - 200.0, sx + 200.0))
+		elif roll2 > 0.7:
+			_add_pickup(nodes, "treat", Vector2(sx + rng.randf_range(-150.0, 150.0), base_y - 32.0), "%d:%d:f%d" % [section, story, slot])
 	return nodes
 
 
-func _add_platform(nodes: Array, x: float, y: float, wi: int, color: int, toy: int) -> void:
+func _add_platform(nodes: Array, p: Dictionary, posts: Array, color: int, toy: int) -> void:
+	var x: float = p["x"]
+	var y: float = p["y"]
+	var w: float = p["w"]
+	var wi: int = p["wi"]
 	var w_art: int = PAD_WIDTHS_ART[wi]
-	var w: float = w_art * depth.PX
+	var px_size: float = depth.PX
 
-	# Ütközés: csak a játéksíkon, alulról átugorható.
+	# Ütközés: csak a játéksíkon; alulról át lehet ugrani, felülről megtart.
 	var body := StaticBody2D.new()
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = Vector2(w - 8.0, 12)
+	rect.size = Vector2(w - 8.0, 20)
 	shape.shape = rect
-	shape.position = Vector2(0, 6)
+	shape.position = Vector2(0, 10)
 	shape.one_way_collision = true
-	shape.one_way_collision_margin = 8.0
+	shape.one_way_collision_margin = 32.0
 	body.add_child(shape)
 	body.position = Vector2(x, y)
+	body.add_to_group("oneway")
 	depth.world.add_child(body)
 	nodes.append(body)
 
-	# Oszlop(ok) a lap közepe alatt, a játéksíkon.
-	var posts: Array = [0.0] if w < 190.0 else [-w * 0.27, w * 0.27]
-	for px in posts:
-		var post_sp: Sprite2D = depth.sprite(POST, 1.0, Vector2(x + px, y + (PAD_H_ART - 2) * depth.PX))
-		post_sp.z_index = -3
-		nodes.append(post_sp)
+	# Oszlopok: a lap aljától a tartó lap tetejéig vagy a padlóig.
+	var u: float = px_size / POST_S
+	for post in posts:
+		var top: float = y + (PAD_H_ART - 2) * px_size
+		var length: float = float(post["bottom"]) - top
+		if length < 12.0:
+			continue
+		var art_len := maxi(4, roundi(length / u) - 4)
+		var body_sp: Sprite2D = depth.sprite(POST_BODY, POST_S, Vector2(post["x"], top), Rect2(0, 0, 18, art_len))
+		body_sp.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		nodes.append(body_sp)
+		var base_sp: Sprite2D = depth.sprite(POST_BASE, POST_S, Vector2(post["x"], float(post["bottom"])), Rect2(), Vector2(0.5, 1.0))
+		nodes.append(base_sp)
 
-	# A lap szeletei hátulról előre; a leghátsó sötétebb, a legelső a részletes előlap.
+	# A lap szeletei hátulról előre; a leghátsó sötétebb, a legelső a részletes homloklap.
 	var row_y_px := (color * PAD_WIDTHS_ART.size() + wi) * PAD_H_ART
 	var n := PAD_SLICES.size()
 	for i in n:
@@ -138,26 +280,25 @@ func _add_platform(nodes: Array, x: float, y: float, wi: int, color: int, toy: i
 		var region := Rect2(kind * PAD_CELL_W, row_y_px, w_art, PAD_H_ART)
 		var sp: Sprite2D = depth.sprite(PADS, s, Vector2(x, y), region)
 		sp.z_index = -2
-		var shade := lerpf(0.80, 1.0, float(i) / (n - 1))
+		var shade := lerpf(0.78, 1.0, float(i) / (n - 1))
 		sp.modulate = Color(shade, shade, shade)
 		nodes.append(sp)
 
-	# Lógó játék a lap elején.
-	var s_front: float = PAD_SLICES[n - 1]
-	var toy_sp: Sprite2D = depth.sprite(TOYS, s_front, Vector2(x + w * 0.5 - 18.0, y + (PAD_H_ART - 1) * depth.PX / s_front), Rect2(toy * 11, 0, 11, 22))
+	# Lógó játék a homloklapon.
+	var toy_sp: Sprite2D = depth.sprite(TOYS, 1.0, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size), Rect2(toy * 11, 0, 11, 22))
+	toy_sp.z_index = -1
 	nodes.append(toy_sp)
 
 
-func _add_dog(x: float, y: float, lx: float, rx: float) -> Node:
-	var d := Dog.new()
-	d.setup(lx, rx)
-	d.position = Vector2(x, y)
-	depth.world.add_child(d)
-	return d
+func _add_enemy(kind: String, x: float, y: float, lx: float, rx: float) -> Node:
+	var e := Enemy.new()
+	e.setup(kind, lx, rx)
+	e.position = Vector2(x, y)
+	depth.world.add_child(e)
+	return e
 
 
-func _add_pickup(nodes: Array, kind: String, pos: Vector2, cx: int, row: int) -> void:
-	var key := "%d:%d" % [cx, row]
+func _add_pickup(nodes: Array, kind: String, pos: Vector2, key: String) -> void:
 	if _collected.has(key):
 		return
 	var p := Pickup.new()

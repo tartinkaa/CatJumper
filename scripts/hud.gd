@@ -22,6 +22,7 @@ const P_DARK := 4
 var cat: Node
 var best_height_m := 0
 var current_floor := 0
+var theme_name := ""
 var game_over := false
 var started := false
 var _flash := 0.0
@@ -85,6 +86,9 @@ func _draw() -> void:
 	var floor_label := "Földszint" if current_floor == 0 else "%d. emelet" % current_floor
 	_text(Vector2(w - 20 - 300, 52), "%d m" % best_height_m, 32, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	_text(Vector2(w - 20 - 300, 80), floor_label, 16, CREAM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	# a szoba neve a sáv alatt, középen
+	if theme_name != "" and started and not game_over:
+		_text(Vector2(0, 126), theme_name, 16, Color("ffe9a8"), HORIZONTAL_ALIGNMENT_CENTER, w)
 
 	# Következő koppintás jelző (alul középen)
 	var next_jump: bool = cat.next_is_jump
@@ -107,7 +111,7 @@ func _draw() -> void:
 		_text(Vector2(0, roundf(size.y * 0.32)), _flash_text, 16, Color(1.0, 0.45, 0.4, a), HORIZONTAL_ALIGNMENT_CENTER, w)
 
 	if not started:
-		_panel("CatJumper", ["Koppints: 1. ugrás,", "2. fordulás, és így", "tovább felváltva.", "", "Egyél jutifalit és egeret,", "kerüld a kutyákat!", "", "Koppints az induláshoz"])
+		_panel("CatJumper", ["Koppints: 1. ugrás,", "2. fordulás, és így", "tovább felváltva.", "", "Egyél jutifalit és egeret,", "kerüld a kutyát és a porszívót!", "", "Koppints az induláshoz"])
 	elif game_over:
 		_panel("Vége!", ["Elfogyott mind a 9 élet.", "", "Legmagasabb: %d m" % best_height_m, "", "Koppints az újrakezdéshez"])
 
