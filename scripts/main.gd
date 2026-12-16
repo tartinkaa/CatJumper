@@ -8,6 +8,7 @@ const LevelGenerator := preload("res://scripts/level_generator.gd")
 const WallLayer := preload("res://scripts/wall_layer.gd")
 const FloorLayer := preload("res://scripts/floor_layer.gd")
 const SkyLayer := preload("res://scripts/sky_layer.gd")
+const RoofLayer := preload("res://scripts/roof_layer.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Zones := preload("res://scripts/zones.gd")
 
@@ -19,6 +20,7 @@ var level: Node
 var wall: Node
 var floor_layer: Node
 var sky: Node
+var roof: Node
 var cat: CharacterBody2D
 var camera: Camera2D
 var hud: Control
@@ -47,6 +49,12 @@ func _ready() -> void:
 	wall.seed_value = seed_value
 	add_child(wall)
 	wall.build()
+
+	roof = RoofLayer.new()
+	roof.depth = depth
+	roof.seed_value = seed_value
+	add_child(roof)
+	roof.build()
 
 	floor_layer = FloorLayer.new()
 	floor_layer.depth = depth
@@ -97,6 +105,7 @@ func _update_view() -> void:
 	var v := _view_size()
 	sky.update_around(c, v)
 	wall.update_around(c, v)
+	roof.update_around(c, v)
 	floor_layer.update_around(c, v)
 	level.update_around(c, v)
 
@@ -112,7 +121,7 @@ func _process(delta: float) -> void:
 	best_height_m = maxi(best_height_m, h)
 	hud.best_height_m = best_height_m
 	hud.current_floor = Zones.floor_of_y(cat.position.y - 4.0)
-	hud.theme_name = Zones.theme(hud.current_floor)["name"]
+	hud.theme_name = Zones.zone_theme(hud.current_floor)["name"]
 
 
 func _unhandled_input(event: InputEvent) -> void:

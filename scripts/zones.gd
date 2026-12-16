@@ -46,6 +46,45 @@ const THEMES := [
 	},
 ]
 
+## A szobák fölött: a ROOF_STORY. szint a háztető (a 10. emelet fölött),
+## efölött felhőszintek jönnek, amíg nincsenek újabb zónák.
+const ROOF_STORY := 11
+const ROOF_THEME := {
+	"id": "teto", "name": "Háztető",
+	"floor": {"style": "roof", "size": 48.0, "tones": [Color("c65d3f"), Color("b9533a"), Color("d06a48"), Color("a4432f"), Color("cf7350")], "seam": Color("6e2a1e"), "face": Color("5f7884"), "edge": Color("c9dbe2")},
+	"ceiling": Color("d8cdb6"),
+}
+const CLOUD_THEME := {
+	"id": "felho", "name": "Felhők között",
+	"floor": {"style": "cloud", "size": 192.0, "tones": [Color("ffffff")], "seam": Color("a9c9e2"), "face": Color("ecf5fb"), "edge": Color("ffffff")},
+	"ceiling": Color("cfe3f2"),
+}
+
+
+## Igaz a háztetőn és fölötte (ott már nincs szoba, se fal).
+static func is_roof_zone(floor_index: int) -> bool:
+	return floor_index >= ROOF_STORY
+
+
+## A szint témája: szoba, háztető vagy felhőszint.
+static func zone_theme(floor_index: int) -> Dictionary:
+	if floor_index == ROOF_STORY:
+		return ROOF_THEME
+	if floor_index > ROOF_STORY:
+		return CLOUD_THEME
+	return theme(floor_index)
+
+
+## A szint neve a kijelzőn.
+static func floor_label(floor_index: int) -> String:
+	if floor_index <= 0:
+		return "Földszint"
+	if floor_index == ROOF_STORY:
+		return "Háztető"
+	if floor_index > ROOF_STORY:
+		return "%d. felhő" % (floor_index - ROOF_STORY)
+	return "%d. emelet" % floor_index
+
 
 static func floor_of_y(y: float) -> int:
 	return maxi(0, floori(-y / FLOOR_HEIGHT))
