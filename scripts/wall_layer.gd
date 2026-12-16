@@ -15,12 +15,19 @@ const CHUNK_ART := Vector2(96, 128)
 const ROWS_PER_FLOOR := 3
 const SLAB := 36.0                   # a födém vastagsága (floor_slice.gd)
 
+## Két egyforma háttértárgy (pl. két hűtő, két fotel, két ugyanolyan kép)
+## legalább ennyi képernyőpixelre legyen egymástól (a tömbök közepe között
+## mérve). Egy faltömb 192 px széles és 256 px magas, a képernyő 720 px széles.
+## 0 = nincs korlát. Nagyobb szám = ritkábban ismétlődő, de üresebb fal.
+const MIN_SAME_DISTANCE := 400.0
+
 var depth: Node
 var seed_value := 0
 var _chunk: Vector2                  # tömbméret a réteg egységeiben
 var _u := 1.0                        # egy rajzpixel a fal rétegének egységeiben
 var _chunks := {}
 var _textures := {}
+var _plans := {}                     # a tömbök végleges tervei (gyorsítótár)
 
 
 func build() -> void:
@@ -53,21 +60,132 @@ func update_around(center: Vector2, view: Vector2) -> void:
 			_chunks.erase(k)
 
 
-func _make_chunk(cx: int, cy: int) -> Array:
-	var nodes: Array = []
-	var origin := Vector2(cx * _chunk.x, -(cy + 1) * _chunk.y)       # bal felső sarok
+## Egy tömb első tervezete, csak a magból és a tömb helyéből számolva
+## (nem függ attól, milyen sorrendben töltődnek be a tömbök).
+## "item": a tárgy képfájlja a témán belül (pl. "furn0", "pic2", "decor1"),
+## vagy "" ha a tömbben nincs tárgy. "kind": furn / pic / decor / hang.
+func _base_plan(cx: int, cy: int) -> Dictionary:
 	var h := absi(hash([seed_value, cx, cy]))
 	var story := cy / ROWS_PER_FLOOR
 	var row := cy % ROWS_PER_FLOOR                                   # 0 = az emelet alja
 	var theme: Dictionary = Zones.theme(story)
-	var id: String = theme["id"]
-	var shadow: Color = theme["shadow"]
+	var plan := {
+		"h": h, "story": story, "row": row, "theme": theme, "id": theme["id"],
+		"is_window": row == 1 and posmod(cx, 2) == 0 and h % 7 != 0,
+		"has_sign": row == 0 and posmod(cx, 3) == 1,
+		"kind": "", "item": "",
+	}
+	var pick := h % 10
+	if row == 0:
+		if pick < 6:
+			plan["kind"] = "furn"
+			plan["item"] = "furn%d" % posmod(cx + story, int(theme["furniture"]))
+		elif not plan["has_sign"]:
+			plan["kind"] = "pic"
+			plan["item"] = "pic%d" % posmod(cx + 2 * cy, int(theme["pictures"]))
+	elif not plan["is_window"]:
+		var hang: Array = theme["hang"]
+		var decor_i := h / 7 % int(theme["decor"])
+		if row == ROWS_PER_FLOOR - 1 and pick < 3 and decor_i in hang:
+			plan["kind"] = "hang"
+			plan["item"] = "decor%d" % decor_i
+		elif pick < 5:
+			plan["kind"] = "pic"
+			plan["item"] = "pic%d" % posmod(cx + 2 * cy, int(theme["pictures"]))
+		elif pick < 8 and not decor_i in hang:
+			plan["kind"] = "decor"
+			plan["item"] = "decor%d" % decor_i
+	return plan
+
+
+## A tömb végleges terve: ha a közeli korábbi tömbök első tervezetében már
+## szerepel ugyanez a tárgy, akkor ugyanabból a fajtából (bútor, kép, dísz)
+## egy másikat választ, amelyik még nincs a közelben. Így kevesebb tárgy esik
+## ki a távolsági szabály miatt, és tarkább lesz a fal.
+func _plan(cx: int, cy: int) -> Dictionary:
+	var key := Vector2i(cx, cy)
+	if _plans.has(key):
+		return _plans[key]
+	var plan := _base_plan(cx, cy)
+	var kind: String = plan["kind"]
+	if kind in ["furn", "pic", "decor"] and MIN_SAME_DISTANCE > 0.0:
+		var theme: Dictionary = plan["theme"]
+		var nearby := {}
+		for other in _earlier_near(cx, cy):
+			var o := _base_plan(other.x, other.y)
+			if o["id"] == plan["id"]:
+				nearby[o["item"]] = true
+		var options: Array = []
+		match kind:
+			"furn":
+				for i in int(theme["furniture"]):
+					options.append("furn%d" % i)
+			"pic":
+				for i in int(theme["pictures"]):
+					options.append("pic%d" % i)
+			"decor":
+				for i in int(theme["decor"]):
+					if not i in theme["hang"]:
+						options.append("decor%d" % i)
+		var start := maxi(0, options.find(plan["item"]))
+		for i in options.size():
+			var cand: String = options[(start + i) % options.size()]
+			if not nearby.has(cand):
+				plan["item"] = cand
+				break
+	if _plans.size() > 20000:
+		_plans.clear()
+	_plans[key] = plan
+	return plan
+
+
+## A MIN_SAME_DISTANCE-nél közelebbi "korábbi" tömbök: balrább lévők, vagy
+## ugyanabban az oszlopban lejjebb lévők.
+func _earlier_near(cx: int, cy: int) -> Array:
+	var out: Array = []
+	var step: Vector2 = CHUNK_ART * depth.PX                         # egy tömb képernyőpixelben
+	var nx := ceili(MIN_SAME_DISTANCE / step.x)
+	var ny := ceili(MIN_SAME_DISTANCE / step.y)
+	for dx in range(-nx, 1):
+		for dy in range(-ny, ny + 1):
+			if dx == 0 and dy >= 0:
+				continue
+			if cy + dy < 0 or Vector2(dx * step.x, dy * step.y).length() >= MIN_SAME_DISTANCE:
+				continue
+			out.append(Vector2i(cx + dx, cy + dy))
+	return out
+
+
+## Igaz, ha egy korábbi (balrább, vagy ugyanabban az oszlopban lejjebb lévő)
+## tömb ugyanezt a tárgyat tervezi MIN_SAME_DISTANCE-nél közelebb.
+## Ilyenkor ez a tömb üresen marad. Mivel mindig csak a korábbi tömböt
+## tartjuk meg, két egyforma tárgy sosem lesz egymáshoz túl közel.
+func _too_close_to_same(cx: int, cy: int, plan: Dictionary) -> bool:
+	if plan["item"] == "" or MIN_SAME_DISTANCE <= 0.0:
+		return false
+	for other in _earlier_near(cx, cy):
+		var o := _plan(other.x, other.y)
+		if o["id"] == plan["id"] and o["item"] == plan["item"]:
+			return true
+	return false
+
+
+func _make_chunk(cx: int, cy: int) -> Array:
+	var nodes: Array = []
+	var origin := Vector2(cx * _chunk.x, -(cy + 1) * _chunk.y)       # bal felső sarok
+	var plan := _plan(cx, cy)
+	var h: int = plan["h"]
+	var story: int = plan["story"]
+	var row: int = plan["row"]
+	var id: String = plan["id"]
+	var shadow: Color = plan["theme"]["shadow"]
 	var jitter := Vector2((h / 16 % 21 - 10) * _u, (h / 512 % 17 - 8) * _u)
 	var mid := origin + _chunk * 0.5
-	# a képek sorban váltakoznak, hogy ne kerüljön egymás mellé két egyforma
+	var item: String = plan["item"]
+	if _too_close_to_same(cx, cy, plan):
+		item = ""
 
-	var is_window := row == 1 and posmod(cx, 2) == 0 and h % 7 != 0
-	if is_window:
+	if plan["is_window"]:
 		nodes.append(depth.sprite(_tex(id, "window"), S, origin, Rect2(), Vector2.ZERO))
 	else:
 		# a minta a tömbök határán is folytatódik
@@ -78,36 +196,33 @@ func _make_chunk(cx: int, cy: int) -> Array:
 		wall.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		nodes.append(wall)
 
-	var pick := h % 10
 	if row == 0:
-		# lábazat, emelettábla, bútorok
+		# lábazat, emelettábla
 		var bb: Sprite2D = depth.sprite(_tex(id, "baseboard"), S, origin + Vector2(0, _chunk.y), Rect2(0, 0, CHUNK_ART.x, 12), Vector2(0, 1))
 		bb.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		bb.z_index = 1
 		nodes.append(bb)
-		var has_sign := posmod(cx, 3) == 1
-		if has_sign:
+		if plan["has_sign"]:
 			_add_sign(nodes, origin + Vector2(_chunk.x * 0.5, _chunk.y * 0.22), "Földszint" if story == 0 else "%d. emelet" % story)
-		if pick < 6:
-			var furn := _tex(id, "furn%d" % posmod(cx + story, int(theme["furniture"])))
+	if item == "":
+		return nodes
+	match plan["kind"]:
+		"furn":
+			var furn := _tex(id, item)
 			var pos := Vector2(mid.x + jitter.x, origin.y + _chunk.y)
 			var sh: Sprite2D = depth.sprite(furn, S, pos + Vector2(4, 0) * _u, Rect2(), Vector2(0.5, 1.0))
 			sh.modulate = shadow
 			sh.z_index = 2
 			nodes.append(sh)
 			nodes.append(depth.sprite(furn, S_FURN, pos, Rect2(), Vector2(0.5, 1.0)))
-		elif not has_sign:
-			_add_picture(nodes, _tex(id, "pic%d" % posmod(cx + 2 * cy, int(theme["pictures"]))), mid + jitter + Vector2(0, -12 * _u), shadow)
-	elif not is_window:
-		var hang: Array = theme["hang"]
-		var decor_i := h / 7 % int(theme["decor"])
-		if row == ROWS_PER_FLOOR - 1 and pick < 3 and decor_i in hang:
+		"pic":
+			var lift := Vector2(0, -12 * _u) if row == 0 else Vector2.ZERO
+			_add_picture(nodes, _tex(id, item), mid + jitter + lift, shadow)
+		"hang":
 			# mennyezetről lógó dísz (pl. tükörgömb): a födém aljától indul
-			nodes.append(depth.sprite(_tex(id, "decor%d" % decor_i), S_DECOR, Vector2(mid.x + jitter.x, origin.y + SLAB - 2.0), Rect2(), Vector2(0.5, 0.0)))
-		elif pick < 5:
-			_add_picture(nodes, _tex(id, "pic%d" % posmod(cx + 2 * cy, int(theme["pictures"]))), mid + jitter, shadow)
-		elif pick < 8 and not decor_i in hang:
-			var decor := _tex(id, "decor%d" % decor_i)
+			nodes.append(depth.sprite(_tex(id, item), S_DECOR, Vector2(mid.x + jitter.x, origin.y + SLAB - 2.0), Rect2(), Vector2(0.5, 0.0)))
+		"decor":
+			var decor := _tex(id, item)
 			var sh2: Sprite2D = depth.sprite(decor, S, mid + jitter + Vector2(5, 7) * _u, Rect2(), Vector2(0.5, 0.5))
 			sh2.modulate = shadow
 			sh2.z_index = 1
