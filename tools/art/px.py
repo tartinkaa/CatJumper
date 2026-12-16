@@ -32,14 +32,39 @@ class Ramp:
 
 LIGHT = (-0.42, -0.72, 0.55)   # fény balról-fentről
 
+# Felbontásszorzó: K = 2 esetén a vászon ugyanazokkal a koordinátákkal
+# rajzol, de kétszer akkora képet ad, finomabb formákkal és 1 pixeles
+# körvonallal (így a nagyobb tárgyak is részletes pixelgrafikák maradnak,
+# nem csak felnagyított, kockásabb képek). Lásd: scaled().
+K = 1
+
+
+class scaled:
+    """with scaled(2): ...  -- az itt létrehozott vásznak K-szoros felbontásúak."""
+    def __init__(self, k):
+        self.k = k
+
+    def __enter__(self):
+        global K
+        self.old, K = K, self.k
+
+    def __exit__(self, *exc):
+        global K
+        K = self.old
+
 
 class Canvas:
     def __init__(self, w, h):
-        self.w, self.h = w, h
-        self.a = np.zeros((h, w, 4), np.uint8)
-        yy, xx = np.mgrid[0:h, 0:w]
-        self.X = xx + 0.5
-        self.Y = yy + 0.5
+        self.w, self.h = w, h          # logikai méret (ebben rajzolunk)
+        self.k = k = K
+        self.a = np.zeros((h * k, w * k, 4), np.uint8)
+        yy, xx = np.mgrid[0:h * k, 0:w * k]
+        self.X = (xx + 0.5) / k
+        self.Y = (yy + 0.5) / k
+
+    def at(self, mask, x, y):
+        """Egy maszk értéke a logikai (x, y) pixelben."""
+        return mask[int(y) * self.k + self.k // 2, int(x) * self.k + self.k // 2]
 
     # ---- maszkok ----
     def ellipse(self, cx, cy, rx, ry, ang=0.0):
@@ -53,8 +78,9 @@ class Canvas:
         return (self.X >= x0) & (self.X < x1) & (self.Y >= y0) & (self.Y < y1)
 
     def poly(self, pts):
-        im = Image.new('1', (self.w, self.h), 0)
-        ImageDraw.Draw(im).polygon([(x, y) for x, y in pts], fill=1)
+        k = self.k
+        im = Image.new('1', (self.w * k, self.h * k), 0)
+        ImageDraw.Draw(im).polygon([(x * k, y * k) for x, y in pts], fill=1)
         return np.array(im, dtype=bool)
 
     def capsule(self, x0, y0, x1, y1, r0, r1=None):
@@ -74,7 +100,7 @@ class Canvas:
         """Vastag görbe pontok mentén (lineáris szakaszok), változó vastagsággal."""
         if r1 is None:
             r1 = r0
-        m = np.zeros((self.h, self.w), bool)
+        m = np.zeros(self.a.shape[:2], bool)
         n = len(pts) - 1
         for i in range(n):
             ra = r0 + (r1 - r0) * i / n
@@ -88,7 +114,8 @@ class Canvas:
 
     def px(self, x, y, color):
         if 0 <= x < self.w and 0 <= y < self.h:
-            self.a[int(y), int(x)] = color
+            k = self.k
+            self.a[int(y) * k:(int(y) + 1) * k, int(x) * k:(int(x) + 1) * k] = color
 
     def pxs(self, pts, color):
         for x, y in pts:
@@ -97,7 +124,7 @@ class Canvas:
     def tone(self, mask, L, ramp, thr):
         """L (0..1 fényesség) alapján tónus a skáláról."""
         idx = np.digitize(L, thr)
-        out = np.zeros((self.h, self.w, 4), np.uint8)
+        out = np.zeros(self.a.shape, np.uint8)
         for i in range(len(thr) + 1):
             out[idx == i] = ramp[i]
         self.a[mask] = out[mask]
@@ -139,12 +166,13 @@ class Canvas:
     def edge_of(self, mask, dirs=((0, 1), (1, 0), (0, -1), (-1, 0))):
         """A maszk azon pixelei, amelyeknek az adott irányban a szomszédja a maszkon kívül van."""
         out = np.zeros_like(mask)
+        H, W = mask.shape
         for dx, dy in dirs:
             sh = np.zeros_like(mask)
-            ys = slice(max(0, -dy), self.h - max(0, dy))
-            yd = slice(max(0, dy), self.h - max(0, -dy))
-            xs = slice(max(0, -dx), self.w - max(0, dx))
-            xd = slice(max(0, dx), self.w - max(0, -dx))
+            ys = slice(max(0, -dy), H - max(0, dy))
+            yd = slice(max(0, dy), H - max(0, -dy))
+            xs = slice(max(0, -dx), W - max(0, dx))
+            xd = slice(max(0, dx), W - max(0, -dx))
             sh[ys, xs] = mask[yd, xd]
             out |= mask & ~sh
         return out
@@ -153,14 +181,15 @@ class Canvas:
         """Külső, 1 pixeles körvonal; színe a szomszéd anyag körvonalszíne."""
         f = self.filled()
         src = self.a.copy()
-        for y in range(self.h):
-            for x in range(self.w):
+        H, W = f.shape
+        for y in range(H):
+            for x in range(W):
                 if f[y, x]:
                     continue
                 col = None
                 for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
                     nx_, ny_ = x + dx, y + dy
-                    if 0 <= nx_ < self.w and 0 <= ny_ < self.h and f[ny_, nx_]:
+                    if 0 <= nx_ < W and 0 <= ny_ < H and f[ny_, nx_]:
                         c = tuple(int(v) for v in src[ny_, nx_])
                         col = Ramp.registry.get(c, default) if sel else default
                         break
@@ -174,9 +203,11 @@ class Canvas:
     def blit(self, other, ox, oy):
         src = other.a if isinstance(other, Canvas) else np.array(other.convert('RGBA'))
         h, w = src.shape[:2]
+        ox, oy = ox * self.k, oy * self.k
+        H, W = self.a.shape[:2]
         for y in range(h):
             for x in range(w):
-                if src[y, x, 3] > 0 and 0 <= ox + x < self.w and 0 <= oy + y < self.h:
+                if src[y, x, 3] > 0 and 0 <= ox + x < W and 0 <= oy + y < H:
                     if src[y, x, 3] == 255:
                         self.a[oy + y, ox + x] = src[y, x]
                     else:

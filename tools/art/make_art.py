@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image
 from px import sheet
-import cat, critters, env, hud, themes
+import cat, critters, env, hud, themes, roof
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'assets'))
 os.makedirs(OUT, exist_ok=True)
@@ -47,6 +47,12 @@ for tid, files in themes.build_all().items():
     for name, cv in files.items():
         cv.image().save(os.path.join(OUT, 'themes', tid, name))
     print(f'themes/{tid}: {len(files)} kép')
+
+# háztető és felhőszintek: assets/roof/...
+os.makedirs(os.path.join(OUT, 'roof'), exist_ok=True)
+for name, cv in roof.build_all().items():
+    (cv if isinstance(cv, Image.Image) else cv.image()).save(os.path.join(OUT, 'roof', name))
+print('roof: kész')
 
 # alkalmazásikon: a cica feje felnagyítva, színes háttéren
 f = cat.frame(0.0, 'walk', 'open').image().crop((22, 1, 46, 25))
