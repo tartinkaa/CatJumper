@@ -14,6 +14,7 @@ const S_DECOR := 0.80                # a fali díszek kiállnak a falból
 const CHUNK_ART := Vector2(96, 128)
 const ROWS_PER_FLOOR := 3
 const SLAB := 36.0                   # a födém vastagsága (floor_slice.gd)
+const SIGN_Y := 0.1                  # az emelettábla magassága a tömbben (fent, hogy a bútorok elférjenek alatta)
 
 var depth: Node
 var seed_value := 0
@@ -53,20 +54,111 @@ func update_around(center: Vector2, view: Vector2) -> void:
 			_chunks.erase(k)
 
 
+## Egy tömb tárgyának terve (az ütközésvizsgálat nélkül), csak a hash-ből
+## számolva, így a szomszéd tömbök is ki tudják számolni egymás tárgyát.
+## A tárgyak egy része szélesebb a tömbnél, ezért a _make_chunk ellenőrzi,
+## hogy ne lógjanak bele a szomszéd tárgyába, ablakába vagy emelettáblájába.
+## Visszaad: {} (nincs tárgy) vagy {"kind", "tex", "pos", "anchor", "rect"};
+## a rect a tárgy helye a fal rétegének egységeiben.
+func _plan(cx: int, cy: int, furn_shift := 0) -> Dictionary:
+	var origin := Vector2(cx * _chunk.x, -(cy + 1) * _chunk.y)
+	var h := absi(hash([seed_value, cx, cy]))
+	var story := cy / ROWS_PER_FLOOR
+	var row := cy % ROWS_PER_FLOOR
+	var theme: Dictionary = Zones.theme(story)
+	var id: String = theme["id"]
+	var jitter := Vector2((h / 16 % 21 - 10) * _u, (h / 512 % 17 - 8) * _u)
+	var mid := origin + _chunk * 0.5
+	var pick := h % 10
+	if _is_window(cx, cy):
+		return {"kind": "window", "rect": Rect2(origin, _chunk)}
+	var item := {}
+	if row == 0:
+		if pick < 6:
+			var n := int(theme["furniture"])
+			item = {"kind": "furn", "tex": _tex(id, "furn%d" % posmod(cx + story + furn_shift, n)),
+				"pos": Vector2(mid.x + jitter.x, origin.y + _chunk.y), "anchor": Vector2(0.5, 1.0)}
+		elif not _has_sign(cx, cy):
+			item = {"kind": "pic", "tex": _tex(id, "pic%d" % posmod(cx + 2 * cy, int(theme["pictures"]))),
+				"pos": mid + jitter + Vector2(0, -12 * _u), "anchor": Vector2(0.5, 0.5)}
+	else:
+		var hang: Array = theme["hang"]
+		var decor_i := h / 7 % int(theme["decor"])
+		if row == ROWS_PER_FLOOR - 1 and pick < 3 and decor_i in hang:
+			# mennyezetről lógó dísz (pl. tükörgömb): a födém aljától indul
+			item = {"kind": "hang", "tex": _tex(id, "decor%d" % decor_i),
+				"pos": Vector2(mid.x + jitter.x, origin.y + SLAB - 2.0), "anchor": Vector2(0.5, 0.0)}
+		elif pick < 5:
+			item = {"kind": "pic", "tex": _tex(id, "pic%d" % posmod(cx + 2 * cy, int(theme["pictures"]))),
+				"pos": mid + jitter, "anchor": Vector2(0.5, 0.5)}
+		elif pick < 8 and not decor_i in hang:
+			item = {"kind": "decor", "tex": _tex(id, "decor%d" % decor_i), "pos": mid + jitter, "anchor": Vector2(0.5, 0.5)}
+	if item.is_empty():
+		return item
+	var size: Vector2 = item["tex"].get_size() * _u
+	var pos: Vector2 = item["pos"]
+	# a fali tárgyak ne lógjanak ki a tömb tetején/alján (a nagy képek se érjenek az ablakba)
+	if item["kind"] == "pic" or item["kind"] == "decor":
+		var lo := origin.y + size.y * 0.5 + 2.0 * _u
+		var hi := origin.y + _chunk.y - size.y * 0.5 - 2.0 * _u
+		pos.y = clampf(pos.y, lo, maxf(lo, hi))
+	# ha a tárgy keskenyebb a tömbnél, a tömbön belül marad
+	var room := maxf(0.0, (_chunk.x - size.x) * 0.5 - 2.0 * _u)
+	pos.x = clampf(pos.x, mid.x - room, mid.x + room) if size.x < _chunk.x else mid.x
+	item["pos"] = pos
+	var anchor: Vector2 = item["anchor"]
+	item["rect"] = Rect2(pos - size * anchor, size)
+	return item
+
+
+func _is_window(cx: int, cy: int) -> bool:
+	return cy % ROWS_PER_FLOOR == 1 and posmod(cx, 2) == 0 and absi(hash([seed_value, cx, cy])) % 7 != 0
+
+
+func _has_sign(cx: int, cy: int) -> bool:
+	return cy % ROWS_PER_FLOOR == 0 and posmod(cx, 4) == 1
+
+
+## Az emelettábla helye (a tábla egy egész tömb széles).
+func _sign_rect(cx: int, cy: int) -> Rect2:
+	var origin := Vector2(cx * _chunk.x, -(cy + 1) * _chunk.y)
+	var c := origin + Vector2(_chunk.x * 0.5, _chunk.y * SIGN_Y)
+	var sz := SIGN.get_size() * _u
+	return Rect2(c - sz * 0.5, sz)
+
+
+## Elfér-e a tárgy: nem ér bele a bal szomszéd tárgyába, a szomszédos
+## ablakokba és az emelettáblákba (a jobb szomszéd a mi tárgyunkhoz igazodik).
+func _fits(item: Dictionary, cx: int, cy: int) -> bool:
+	var r: Rect2 = item["rect"]
+	var gap := 3.0 * _u
+	var left := _plan(cx - 1, cy)
+	if not left.is_empty() and (left["rect"] as Rect2).grow(gap).intersects(r):
+		return false
+	if not left.is_empty() and left["kind"] == "furn":
+		# a bal szomszéd a téma másik bútorát is választhatta
+		if (_plan(cx - 1, cy, 1)["rect"] as Rect2).grow(gap).intersects(r):
+			return false
+	for dx in [-1, 0, 1]:
+		# ablakok ugyanebben a sorban és (a magas bútoroknál) a fölötte lévőben
+		for dy in [0, 1]:
+			if _is_window(cx + dx, cy + dy) and _plan(cx + dx, cy + dy)["rect"].grow(gap).intersects(r):
+				return false
+		if _has_sign(cx + dx, cy) and _sign_rect(cx + dx, cy).grow(gap).intersects(r):
+			return false
+	return true
+
+
 func _make_chunk(cx: int, cy: int) -> Array:
 	var nodes: Array = []
 	var origin := Vector2(cx * _chunk.x, -(cy + 1) * _chunk.y)       # bal felső sarok
-	var h := absi(hash([seed_value, cx, cy]))
 	var story := cy / ROWS_PER_FLOOR
 	var row := cy % ROWS_PER_FLOOR                                   # 0 = az emelet alja
 	var theme: Dictionary = Zones.theme(story)
 	var id: String = theme["id"]
 	var shadow: Color = theme["shadow"]
-	var jitter := Vector2((h / 16 % 21 - 10) * _u, (h / 512 % 17 - 8) * _u)
-	var mid := origin + _chunk * 0.5
-	# a képek sorban váltakoznak, hogy ne kerüljön egymás mellé két egyforma
 
-	var is_window := row == 1 and posmod(cx, 2) == 0 and h % 7 != 0
+	var is_window := _is_window(cx, cy)
 	if is_window:
 		nodes.append(depth.sprite(_tex(id, "window"), S, origin, Rect2(), Vector2.ZERO))
 	else:
@@ -78,41 +170,42 @@ func _make_chunk(cx: int, cy: int) -> Array:
 		wall.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		nodes.append(wall)
 
-	var pick := h % 10
 	if row == 0:
-		# lábazat, emelettábla, bútorok
+		# lábazat, emelettábla
 		var bb: Sprite2D = depth.sprite(_tex(id, "baseboard"), S, origin + Vector2(0, _chunk.y), Rect2(0, 0, CHUNK_ART.x, 12), Vector2(0, 1))
 		bb.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		bb.z_index = 1
 		nodes.append(bb)
-		var has_sign := posmod(cx, 3) == 1
-		if has_sign:
-			_add_sign(nodes, origin + Vector2(_chunk.x * 0.5, _chunk.y * 0.22), "Földszint" if story == 0 else "%d. emelet" % story)
-		if pick < 6:
-			var furn := _tex(id, "furn%d" % posmod(cx + story, int(theme["furniture"])))
-			var pos := Vector2(mid.x + jitter.x, origin.y + _chunk.y)
-			var sh: Sprite2D = depth.sprite(furn, S, pos + Vector2(4, 0) * _u, Rect2(), Vector2(0.5, 1.0))
+		if _has_sign(cx, cy):
+			_add_sign(nodes, origin + Vector2(_chunk.x * 0.5, _chunk.y * SIGN_Y), "Földszint" if story == 0 else "%d. emelet" % story)
+	if is_window:
+		return nodes
+
+	var item := _plan(cx, cy)
+	if not item.is_empty() and item["kind"] == "furn" and not _fits(item, cx, cy):
+		# ha a bútor nem fér el (pl. magas hűtő ablak alatt), a téma másik bútorával próbálkozunk
+		item = _plan(cx, cy, 1)
+	if item.is_empty() or not _fits(item, cx, cy):
+		return nodes
+	var tex: Texture2D = item["tex"]
+	var pos: Vector2 = item["pos"]
+	match item["kind"]:
+		"furn":
+			var sh: Sprite2D = depth.sprite(tex, S, pos + Vector2(4, 0) * _u, Rect2(), Vector2(0.5, 1.0))
 			sh.modulate = shadow
 			sh.z_index = 2
 			nodes.append(sh)
-			nodes.append(depth.sprite(furn, S_FURN, pos, Rect2(), Vector2(0.5, 1.0)))
-		elif not has_sign:
-			_add_picture(nodes, _tex(id, "pic%d" % posmod(cx + 2 * cy, int(theme["pictures"]))), mid + jitter + Vector2(0, -12 * _u), shadow)
-	elif not is_window:
-		var hang: Array = theme["hang"]
-		var decor_i := h / 7 % int(theme["decor"])
-		if row == ROWS_PER_FLOOR - 1 and pick < 3 and decor_i in hang:
-			# mennyezetről lógó dísz (pl. tükörgömb): a födém aljától indul
-			nodes.append(depth.sprite(_tex(id, "decor%d" % decor_i), S_DECOR, Vector2(mid.x + jitter.x, origin.y + SLAB - 2.0), Rect2(), Vector2(0.5, 0.0)))
-		elif pick < 5:
-			_add_picture(nodes, _tex(id, "pic%d" % posmod(cx + 2 * cy, int(theme["pictures"]))), mid + jitter, shadow)
-		elif pick < 8 and not decor_i in hang:
-			var decor := _tex(id, "decor%d" % decor_i)
-			var sh2: Sprite2D = depth.sprite(decor, S, mid + jitter + Vector2(5, 7) * _u, Rect2(), Vector2(0.5, 0.5))
+			nodes.append(depth.sprite(tex, S_FURN, pos, Rect2(), Vector2(0.5, 1.0)))
+		"pic":
+			_add_picture(nodes, tex, pos, shadow)
+		"hang":
+			nodes.append(depth.sprite(tex, S_DECOR, pos, Rect2(), Vector2(0.5, 0.0)))
+		"decor":
+			var sh2: Sprite2D = depth.sprite(tex, S, pos + Vector2(5, 7) * _u, Rect2(), Vector2(0.5, 0.5))
 			sh2.modulate = shadow
 			sh2.z_index = 1
 			nodes.append(sh2)
-			nodes.append(depth.sprite(decor, S_DECOR, mid + jitter, Rect2(), Vector2(0.5, 0.5)))
+			nodes.append(depth.sprite(tex, S_DECOR, pos, Rect2(), Vector2(0.5, 0.5)))
 	return nodes
 
 
