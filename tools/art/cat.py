@@ -182,11 +182,13 @@ def frame(phase=0.0, mode='walk', eyes='open'):
     c.fill(c.capsule(hx - 9.6, hy + 0.5, hx - 7.0, hy + 0.8, 0.6) & head, STRIPE)
     c.fill(c.capsule(hx - 9.2, hy + 2.6, hx - 7.2, hy + 2.6, 0.6) & head, STRIPE)
     c.fill(c.capsule(hx + 9.6, hy + 0.5, hx + 8.2, hy + 0.8, 0.6) & head, STRIPE)
-    # világosabb bajuszpárna, és csak az orr alatti pofi rész fehér
-    pad = c.ellipse(hx + 1.2, hy + 4.0, 5.6, 3.6) & head
-    c.ball(pad, hx + 1.2, hy + 2.5, 6.6, 5.4, CREAM, thr=(0.24, 0.42, 0.80))
-    face = c.ellipse(hx + 1.0, hy + 5.6, 3.6, 2.6) & head
-    c.ball(face, hx + 1.0, hy + 4.6, 4.4, 3.8, WHITE, thr=(0.20, 0.40, 0.80))
+    # világosabb bajuszpárna; az orr alatti pofi rész fehér, és mindkét
+    # orcán teljesen kiér (a két bajuszpárna + az áll)
+    pad = c.ellipse(hx + 1.2, hy + 3.4, 7.8, 4.0) & head
+    c.ball(pad, hx + 1.2, hy + 2.5, 8.4, 5.4, CREAM, thr=(0.24, 0.42, 0.80))
+    face = (c.ellipse(hx - 2.6, hy + 4.4, 4.6, 2.7) | c.ellipse(hx + 4.8, hy + 4.4, 4.6, 2.7)
+            | c.ellipse(hx + 1.0, hy + 5.8, 4.0, 2.4)) & head & (c.Y > hy + 2.9)
+    c.ball(face, hx + 1.0, hy + 4.0, 8.4, 4.4, WHITE, thr=(0.18, 0.36, 0.78))
 
     # szemek
     ex1, ex2, ey = int(hx - 3.5), int(hx + 4.5), int(hy - 1)
