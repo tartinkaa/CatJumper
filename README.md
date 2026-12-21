@@ -18,6 +18,9 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
 - **Emeletek:** minden emeletnek saját padlója van (alulról át lehet ugrani rajta, felülről megtart),
   és minden emelet más szoba: Nagyi nappalija, Halas konyha, Macskadiszkó, Cicagaléria,
   Állatorvosi rendelő, aztán elölről.
+- **Háztető:** a 10. emelet fölött a háztető jön (cseréptető, kémények, antennák, víztartály,
+  ruhaszárító, körben a szomszéd házak teteje). A tető fölött felhőszintek következnek, amíg nincsenek
+  újabb zónák. Itt új ellenség repked: a galamb (1 szívet sebez). A tető helye: `zones.gd` `ROOF_STORY`.
 - Cini mindig a lapok és padlók előtt látszik. Ha az ugrás tetején már csak kevés hiányzik egy lap
   tetejéig, felkapaszkodik rá.
 
@@ -72,6 +75,7 @@ python3 tools/art/make_art.py
 | `tools/art/env.py` | kaparófák, a nagyi szobájának fala, ablaka, képei, város, felhők |
 | `tools/art/themes.py` | a szobatémák: falak, ablakok, képek, díszek, bútorok (`assets/themes/<id>/`) |
 | `tools/art/hud.py` | szívek, panelek, ikonok |
+| `tools/art/roof.py` | a háztető: mellvéd, tetőtárgyak, szomszéd tetők, felhőpadló, galamb (`assets/roof/`) |
 
 Betűtípus: Press Start 2P (OFL), lásd `fonts/README.md`.
 
@@ -85,10 +89,11 @@ Betűtípus: Press Start 2P (OFL), lásd `fonts/README.md`.
 | `scripts/level_generator.gd` | végtelen pálya szakaszokból: összefüggő macskabútorok, ellenségek, jutifalik |
 | `scripts/zones.gd` | emeletek és szobatémák táblázata, nehézségi esélyek |
 | `scripts/wall_layer.gd` | hátsó fal, témánként más képekkel, díszekkel, bútorokkal |
-| `scripts/floor_layer.gd`, `floor_slice.gd` | az emeletek padlója (parketta, csempe, villogó táncparkett) |
+| `scripts/floor_layer.gd`, `floor_slice.gd` | az emeletek padlója (parketta, csempe, villogó táncparkett, cseréptető, felhő) |
 | `scripts/sky_layer.gd` | égbolt, távoli város, felhők |
+| `scripts/roof_layer.gd` | a háztető díszlete: mellvéd, szomszéd háztetők, tetőtárgyak, kéményfüst |
 | `scripts/pickup.gd` | jutifali és egér |
-| `scripts/enemy.gd` | ellenségek táblázatból: kutya, robotporszívó |
+| `scripts/enemy.gd` | ellenségek táblázatból: kutya, robotporszívó, galamb |
 | `scripts/hud.gd` | szívek, energiacsík, következő koppintás jelző |
 
 A játékérzet számai (ugrásmagasság, energiaárak, sűrűség) a `cat.gd` és `zones.gd` elején vannak.

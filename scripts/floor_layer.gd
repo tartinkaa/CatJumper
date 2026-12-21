@@ -52,8 +52,8 @@ func follow(x: float) -> void:
 
 func _make_floor(f: int) -> Dictionary:
 	var y := Zones.floor_y(f)
-	var theme: Dictionary = Zones.theme(f)
-	var below: Dictionary = Zones.theme(f - 1)
+	var theme: Dictionary = Zones.zone_theme(f)
+	var below: Dictionary = Zones.zone_theme(f - 1)
 
 	var body := StaticBody2D.new()
 	var shape := CollisionShape2D.new()

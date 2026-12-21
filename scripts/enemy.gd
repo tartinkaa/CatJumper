@@ -1,5 +1,6 @@
 ## Ellenség, amely egy platformon vagy a padlón járőrözik.
-## Típusok: kutya (2 szívet sebez), robotporszívó (1 szívet sebez).
+## Típusok: kutya (2 szívet sebez), robotporszívó (1 szívet sebez),
+## galamb (1 szívet sebez, a háztetőn és fölötte repked).
 ## Új ellenség: egy új bejegyzés a TYPES táblába és egy sprite-lap.
 extends Area2D
 
@@ -16,7 +17,16 @@ const TYPES := {
 		"speed_min": 120.0, "speed_max": 160.0, "anim": 0.09,
 		"damage": 1, "box": Vector2(66, 22),
 	},
+	# galamb: a háztető és a felhők ellensége; a levegőben repül ide-oda, hullámozva
+	"pigeon": {
+		"sheet": preload("res://assets/roof/pigeon.png"), "hframes": 4,
+		"frame_size": Vector2(34, 28), "feet_row": 26,
+		"speed_min": 110.0, "speed_max": 160.0, "anim": 0.07,
+		"damage": 1, "box": Vector2(46, 26), "fly": true,
+	},
 }
+
+const FLY_WAVE := 16.0               # a repülő ellenség ennyit hullámzik fel-le (px)
 
 var kind := "dog"
 var left_x := -60.0
@@ -27,6 +37,9 @@ var damage := 1
 var _anim := 0.1
 var _phase := 0.0
 var _sprite: Sprite2D
+var _fly := false
+var _base_y := 0.0
+var _time := 0.0
 
 
 func setup(k: String, lx: float, rx: float) -> void:
@@ -41,6 +54,9 @@ func _ready() -> void:
 	speed = randf_range(t["speed_min"], t["speed_max"])
 	damage = t["damage"]
 	_anim = t["anim"]
+	_fly = t.get("fly", false)
+	_base_y = position.y
+	_time = randf() * TAU
 	var box: Vector2 = t["box"]
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
@@ -67,6 +83,9 @@ func _physics_process(delta: float) -> void:
 	elif position.x < left_x:
 		position.x = left_x
 		dir = 1
+	if _fly:
+		_time += delta
+		position.y = _base_y + sin(_time * 3.0) * FLY_WAVE
 	_phase += delta * speed * _anim
 	_sprite.frame = int(_phase) % _sprite.hframes
 	_sprite.flip_h = dir < 0

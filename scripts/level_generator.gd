@@ -40,6 +40,8 @@ const PAD_CELL_W := 224
 const PAD_COLORS := 3
 const PAD_SLICES := [0.922, 0.935, 0.948, 0.961, 0.974, 0.987, 1.0]
 const POST_S := 0.961                             # az oszlopok a lap mélységének közepén állnak
+const PIGEON_RANGE := 230.0                       # a galamb ennyit repül jobbra-balra a helyétől
+const PIGEON_DROP := 34.0                         # a két lapsor közti sáv közepéhez képest ennyivel lejjebb repül
 const SPAWN_SAFE_X := 520.0                       # a kezdőhely körül nincs ellenség
 
 var seed_value := 0
@@ -227,6 +229,16 @@ func _build_section(section: int, story: int) -> Array:
 			nodes.append(_add_enemy(kind2, sx, base_y, sx - 200.0, sx + 200.0))
 		elif roll2 > 0.7:
 			_add_pickup(nodes, "treat", Vector2(sx + rng.randf_range(-150.0, 150.0), base_y - 32.0), "%d:%d:f%d" % [section, story, slot])
+
+	# a háztetőn és fölötte: galambok repkednek két lapsor között
+	if Zones.is_roof_zone(story):
+		var prng := _rng(section, story, 7)
+		var count := prng.randi_range(0, 1) if story == Zones.ROOF_STORY else prng.randi_range(0, 2)
+		for i in count:
+			var row := prng.randi_range(1, ROWS - 1)
+			var px := section * SECTION_W + prng.randf_range(200.0, SECTION_W - 200.0)
+			var py := base_y - (row + 0.5) * ROW_H + PIGEON_DROP
+			nodes.append(_add_enemy("pigeon", px, py, px - PIGEON_RANGE, px + PIGEON_RANGE))
 	return nodes
 
 

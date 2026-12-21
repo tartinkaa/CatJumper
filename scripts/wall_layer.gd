@@ -48,6 +48,7 @@ func update_around(center: Vector2, view: Vector2) -> void:
 	var x1 := floori((center.x + half.x) / _chunk.x) + 1
 	var r0 := maxi(0, floori(-(center.y + half.y) / _chunk.y) - 1)
 	var r1 := floori(-(center.y - half.y) / _chunk.y) + 1
+	r1 = mini(r1, Zones.ROOF_STORY * ROWS_PER_FLOOR - 1)             # a háztető fölött nincs fal
 	for cy in range(r0, r1 + 1):
 		for cx in range(x0, x1 + 1):
 			var k := Vector2i(cx, cy)

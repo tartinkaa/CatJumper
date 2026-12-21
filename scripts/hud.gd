@@ -7,6 +7,7 @@ const PANELS := preload("res://assets/panels.png")
 const BAR_FILL := preload("res://assets/bar_fill.png")
 const ICONS := preload("res://assets/icons.png")
 const TREAT := preload("res://assets/treat.png")
+const Zones := preload("res://scripts/zones.gd")
 
 const INK := Color("2b1b1f")
 const CREAM := Color("fff3dc")
@@ -83,7 +84,7 @@ func _draw() -> void:
 		x += 16.0
 
 	# Magasság és emelet
-	var floor_label := "Földszint" if current_floor == 0 else "%d. emelet" % current_floor
+	var floor_label: String = Zones.floor_label(current_floor)
 	_text(Vector2(w - 20 - 300, 52), "%d m" % best_height_m, 32, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	_text(Vector2(w - 20 - 300, 80), floor_label, 16, CREAM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	# a szoba neve a sáv alatt, középen
