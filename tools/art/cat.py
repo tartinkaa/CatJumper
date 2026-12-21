@@ -1,16 +1,26 @@
-"""A cica: fehér arcú vörös cirmos. Jobbra néz; a játék tükrözi balra."""
+"""A cica: Cini, világos vörös cirmos (a gazdi fotója alapján).
+
+Csak az orra alatti pofi rész fehér, a mancsai nagyon enyhén fehéresek,
+és a farka végén az utolsó pár csík fehér. A hasa és a mellkasa nem fehér,
+csak világosabb vörös. Jobbra néz; a játék tükrözi balra.
+"""
 import math
 from px import Canvas, Ramp, rgb, sheet
 
 W, H = 48, 40
 GROUND = 38            # a talpak alja ebben a sorban van (0-tól számolva: 37 az utolsó talpsor)
 
-ORANGE = Ramp(['#a8480f', '#d06a1c', '#f08c2e', '#ffb65c'], '#55250f')
-ORANGE_FAR = Ramp(['#7d3410', '#a8480f', '#c96218', '#de7c26'], '#4a200d')
-STRIPE = rgb('#b9530f')
-STRIPE_L = rgb('#d06a1c')
+# halványabb, barackos vörös, mint a fotón
+ORANGE = Ramp(['#ad5424', '#d77a36', '#f09d58', '#fcc489'], '#58291a')
+ORANGE_FAR = Ramp(['#8a4220', '#b0592a', '#c96d38', '#dc8a52'], '#4a2316')
+STRIPE = rgb('#b95b24')
+STRIPE_FAR = rgb('#9c4d24')
+# világos vörös has és mellkas (nem fehér)
+CREAM = Ramp(['#d08a5c', '#e9a978', '#f6c79a', '#ffdcb4'], '#5e3220')
 WHITE = Ramp(['#b3a096', '#dccdc0', '#f7efe6', '#ffffff'], '#6a5346')
-WHITE_FAR = Ramp(['#96857c', '#b9a89c', '#d9cbbf', '#eadfd4'], '#5a463b')
+# nagyon enyhén fehéres mancs
+PAW = Ramp(['#c7845c', '#e6ad84', '#f8d2b0', '#ffe9d4'], '#5e3220')
+PAW_FAR = Ramp(['#9a5d3c', '#b97c58', '#d29c78', '#e2b591'], '#4f2a1b')
 PINK = rgb('#f29aa8')
 PINK_D = rgb('#c9657c')
 EYE = rgb('#2b1b1f')
@@ -20,14 +30,15 @@ WHISKER = rgb('#fff8ee')
 
 def leg(c, hip, paw, far=False, r=2.3):
     ramp = ORANGE_FAR if far else ORANGE
-    wr = WHITE_FAR if far else WHITE
+    wr = PAW_FAR if far else PAW
     hx, hy = hip
     px_, py_ = paw
     m = c.capsule(hx, hy, px_, py_ - 1.5, r, r - 0.3)
     c.tube(m, hx, hy, px_, py_ - 1.2, r, ramp)
-    # fehér zokni + mancs
-    sock = m & (c.Y > py_ - 3.6)
-    c.tube(sock, hx, hy, px_, py_ - 1.2, r, wr)
+    # cirmos csík a lábon
+    mx, my = hx + (px_ - hx) * 0.55, hy + (py_ - hy) * 0.55
+    c.fill(c.ellipse(mx, my, 2.6, 0.7, math.atan2(px_ - hx, py_ - hy) * -1) & m, STRIPE_FAR if far else STRIPE)
+    # csak a mancs világos (nincs fehér zokni)
     pawm = c.ellipse(px_ + 0.6, py_ - 1.0, 2.9, 1.6)
     c.ball(pawm, px_ + 0.6, py_ - 1.0, 2.9, 1.6, wr, thr=(0.25, 0.45, 0.9))
 
@@ -67,8 +78,9 @@ def frame(phase=0.0, mode='walk', eyes='open'):
     for i in range(len(tail) - 1):
         seg = c.capsule(tail[i][0], tail[i][1], tail[i + 1][0], tail[i + 1][1], 2.4)
         c.tube(seg & tm, tail[i][0], tail[i][1], tail[i + 1][0], tail[i + 1][1], 2.3, ORANGE)
-    # cirmos gyűrűk a farkon
+    # cirmos gyűrűk a farkon; az utolsó pár csík fehér
     n = len(tail) - 1
+    last = n * 2 - 1
     for k in range(1, n * 2):
         t = k / (n * 2.0) * n
         i = min(int(t), n - 1)
@@ -76,12 +88,20 @@ def frame(phase=0.0, mode='walk', eyes='open'):
         x = tail[i][0] + (tail[i + 1][0] - tail[i][0]) * f
         y = tail[i][1] + (tail[i + 1][1] - tail[i][1]) * f
         ring = c.ellipse(x, y, 2.6, 0.75) if abs(tail[i + 1][1] - tail[i][1]) > abs(tail[i + 1][0] - tail[i][0]) else c.ellipse(x, y, 0.75, 2.6)
-        if k % 2 == 1:
+        if k >= last - 1:
+            # a farok vége felé: fehér csíkok a vörösön
+            c.fill(ring & tm, WHITE[2] if k % 2 == 0 else STRIPE)
+        elif k % 2 == 1:
             c.fill(ring & tm, STRIPE)
-    # fehér farokvég
+    # a farok hegye világos vörös, egy fehér csíkkal előtte
     tx, ty = tail[-1]
     tip = c.ellipse(tx, ty, 3.0, 3.0) & tm
-    c.ball(tip, tx, ty, 2.6, 2.6, WHITE)
+    c.ball(tip, tx, ty, 2.6, 2.6, CREAM)
+    px0, py0 = tail[-2]
+    bx_, by_ = tx + (px0 - tx) * 0.28, ty + (py0 - ty) * 0.28
+    vertical = abs(py0 - ty) > abs(px0 - tx)
+    band = (c.ellipse(bx_, by_, 2.6, 0.75) if vertical else c.ellipse(bx_, by_, 0.75, 2.6)) & tm
+    c.fill(band, WHITE[3])
 
     # --- túloldali lábak ---
     if walk:
@@ -106,9 +126,9 @@ def frame(phase=0.0, mode='walk', eyes='open'):
         y0 = by + sx * sa - 7.6 * ca
         stripe = c.capsule(x0, y0, x0 - 1.2, y0 + ln, 0.8, 0.5) & body
         c.fill(stripe, STRIPE)
-    # fehér has
+    # világos vörös has
     belly = c.ellipse(bx + 2 , by + 6.3, 9.0, 3.0, tilt) & body
-    c.ball(belly, bx + 2, by + 4.5, 9.0, 4.2, WHITE, thr=(0.22, 0.40, 0.95))
+    c.ball(belly, bx + 2, by + 4.5, 9.0, 4.2, CREAM, thr=(0.22, 0.40, 0.95))
     # comb (hátsó láb felső része)
     hx, hy = bx - 6.5, by + 1.6
     haunch = c.ellipse(hx, hy, 5.2, 5.4) & (body | c.ellipse(hx, hy + 2, 4.5, 4.5))
@@ -129,10 +149,12 @@ def frame(phase=0.0, mode='walk', eyes='open'):
         leg(c, (bx - 7.0, by + 4.0), (bx - 10.5, by + 11.5))
         leg(c, (bx + 6.5, by + 3.5), (bx + 10.0, by + 11.5))
 
-    # fehér mellény
+    # világos vörös mellkas, halvány csíkokkal
     cx_, cy_ = bx + 9.5, by + 1.5 + (tilt * 8)
     chest = c.ellipse(cx_, cy_, 4.2, 5.2) & (body | c.ellipse(cx_, cy_, 3, 4))
-    c.ball(chest, cx_, cy_ - 0.5, 4.6, 5.6, WHITE)
+    c.ball(chest, cx_, cy_ - 0.5, 4.6, 5.6, CREAM)
+    for dy in (-1.5, 1.5):
+        c.fill(c.capsule(cx_ - 2.2, cy_ + dy, cx_ + 1.0, cy_ + dy + 0.8, 0.5) & chest, ORANGE[2])
 
     # --- fej ---
     hx, hy = 33.5, 16.0 + bob * 0.5 + hy_off + (0 if walk else bob * 0.4)
@@ -160,9 +182,13 @@ def frame(phase=0.0, mode='walk', eyes='open'):
     c.fill(c.capsule(hx - 9.6, hy + 0.5, hx - 7.0, hy + 0.8, 0.6) & head, STRIPE)
     c.fill(c.capsule(hx - 9.2, hy + 2.6, hx - 7.2, hy + 2.6, 0.6) & head, STRIPE)
     c.fill(c.capsule(hx + 9.6, hy + 0.5, hx + 8.2, hy + 0.8, 0.6) & head, STRIPE)
-    # fehér arc: pofa + orrnyereg
-    face = (c.ellipse(hx + 1.2, hy + 3.9, 7.4, 4.9) | c.poly([(hx - 0.6, hy - 5.5), (hx + 3.0, hy - 5.5), (hx + 5.2, hy + 1.5), (hx - 2.8, hy + 1.5)])) & head
-    c.ball(face, hx + 1.2, hy + 1.5, 8.6, 7.8, WHITE, thr=(0.24, 0.42, 0.80))
+    # világosabb bajuszpárna; az orr alatti pofi rész fehér, és mindkét
+    # orcán teljesen kiér (a két bajuszpárna + az áll)
+    pad = c.ellipse(hx + 1.2, hy + 3.4, 7.8, 4.0) & head
+    c.ball(pad, hx + 1.2, hy + 2.5, 8.4, 5.4, CREAM, thr=(0.24, 0.42, 0.80))
+    face = (c.ellipse(hx - 2.6, hy + 4.4, 4.6, 2.7) | c.ellipse(hx + 4.8, hy + 4.4, 4.6, 2.7)
+            | c.ellipse(hx + 1.0, hy + 5.8, 4.0, 2.4)) & head & (c.Y > hy + 2.9)
+    c.ball(face, hx + 1.0, hy + 4.0, 8.4, 4.4, WHITE, thr=(0.18, 0.36, 0.78))
 
     # szemek
     ex1, ex2, ey = int(hx - 3.5), int(hx + 4.5), int(hy - 1)
