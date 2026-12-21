@@ -20,6 +20,9 @@ const KEEP_RANGE := 2200.0           # ennél messzebbről (függőlegesen) a te
 const TOPS_PARALLAX := 0.45          # a szomszéd házak ennyire "ragadnak" a kamerához (0 = a tetővel mozog)
 const TOPS_SINK := 0.3               # ennyivel süllyednek, ahogy a kamera a tető fölé emelkedik
 const SMOKE_FRAME_TIME := 0.32
+## A tárgyak árnyéka a tetőn (az árnyékkép SHADOW_PAD képponttal nagyobb a tárgynál).
+const SHADOW_PAD := 16.0
+const SHADOW_COLOR := Color(0.22, 0.09, 0.07, 0.55)
 
 ## A tetőn álló tárgyak: obj<i>.png. "smoke": a füst helye a kép tetejéhez
 ## képest (rajzpixel), ha a tárgy füstöl.
@@ -74,6 +77,13 @@ func _tex(i: int) -> Texture2D:
 	if not _textures.has(i):
 		_textures[i] = load("res://assets/roof/obj%d.png" % i)
 	return _textures[i]
+
+
+func _sh_tex(i: int) -> Texture2D:
+	var key := "sh%d" % i
+	if not _textures.has(key):
+		_textures[key] = load("res://assets/roof/obj%d_sh.png" % i)
+	return _textures[key]
 
 
 func _process(delta: float) -> void:
@@ -138,10 +148,11 @@ func _make_slot(i: int) -> Array:
 	var room := maxf(0.0, (SLOT_W - tex.get_width() * u) * 0.5 - 20.0)
 	var x := (i + 0.5) * SLOT_W + (float(h / 64 % 201) / 100.0 - 1.0) * room
 	var pos := Vector2(roundf(x), _roof_y)
-	# árnyék a tetőn: a tárgy lapított, sötét mása
-	var sh: Sprite2D = depth.sprite(tex, s, pos + Vector2(6.0 * u, 0), Rect2(), Vector2(0.5, 1.0))
-	sh.modulate = Color(0.25, 0.1, 0.08, 0.28)
-	sh.scale.y *= 0.12
+	# árnyék a tetőn: a tárgy körvonala a padlóra vetítve, jobbra-hátra dőlve,
+	# a talpnál éles, a csúcs felé lágyuló széllel (tools/art/shadows.py)
+	var sh: Sprite2D = depth.sprite(_sh_tex(kind), s, pos, Rect2(), Vector2.ZERO)
+	sh.offset = -(Vector2(SHADOW_PAD, SHADOW_PAD) + (tex.get_size() * Vector2(0.5, 1.0)).round())
+	sh.modulate = SHADOW_COLOR
 	sh.z_index = 1
 	nodes.append(sh)
 	var sp: Sprite2D = depth.sprite(tex, s, pos, Rect2(), Vector2(0.5, 1.0))

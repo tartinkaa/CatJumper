@@ -1,4 +1,4 @@
-"""Környezet: fal, ablak, képek, polc, távoli város, felhők."""
+"""Környezet: fal, ablak, távoli város, felhők."""
 import math
 import random
 import numpy as np
@@ -18,6 +18,7 @@ def rgb_mix(a, b, t):
 WALL = ['#d9c7a0', '#e3d2ac', '#ecdcb8', '#f3e6c8']
 WALL_MOTIF = '#cdb98e'
 TILE = 32
+
 
 def wallpaper_tile():
     c = Canvas(TILE, TILE)
@@ -39,6 +40,7 @@ def wallpaper_tile():
         c.px(x, y, rgb(WALL[0]))
     return c
 
+
 def tiled(tile, tw, th):
     out = Canvas(tw * tile.w, th * tile.h)
     for j in range(th):
@@ -46,8 +48,10 @@ def tiled(tile, tw, th):
             out.a[j * tile.h:(j + 1) * tile.h, i * tile.w:(i + 1) * tile.w] = tile.a
     return out
 
+
 FRAME = Ramp(['#b8ac98', '#ddd3c2', '#f4eee2', '#ffffff'], '#5c5143')
 CURTAIN = Ramp(['#8a2f3a', '#b84a50', '#dc6e68', '#f59a8a'], '#4d1820')
+
 
 def window_base(tile=None, shadow=None, frame=FRAME, knob='#8a7a5a'):
     """3x4 csempényi fal, benne ablak átlátszó üveggel és párkánnyal (függöny nélkül).
@@ -94,7 +98,9 @@ def window_base(tile=None, shadow=None, frame=FRAME, knob='#8a7a5a'):
     c.fill(c.rect(x0 - 6, y1 + 10, x1 + 6, y1 + 12), shadow)
     return c, (x0, x1, y0, y1)
 
+
 ROD = Ramp(['#4a2f1a', '#6e4826', '#94673a', '#b98a55'], '#2b1a0c')
+
 
 def curtain_rod(c, geom, rod=ROD):
     x0, x1, y0, y1 = geom
@@ -104,6 +110,7 @@ def curtain_rod(c, geom, rod=ROD):
     for fx in (x0 - 15, x1 + 14):
         b = c.ellipse(fx + 0.5, y0 - 9, 2.6, 2.6)
         c.ball(b, fx + 0.5, y0 - 9, 2.6, 2.6, rod)
+
 
 def drapes(c, geom, curtain=CURTAIN, rod=ROD, ring='#e9d28a', ring_d='#b3963f'):
     """Karnis és kétoldali, redőzött függöny hullámos szegéllyel."""
@@ -126,119 +133,13 @@ def drapes(c, geom, curtain=CURTAIN, rod=ROD, ring='#e9d28a', ring_d='#b3963f'):
         for i in range(1, cw, 4):
             c.px(cx0 + i, y0 - 8, rgb(ring)); c.px(cx0 + i, y0 - 7, rgb(ring_d))
 
+
 def window_block():
     """A nagyi ablaka: krémszín keret, piros függöny."""
     c, geom = window_base()
     drapes(c, geom)
     return c
 
-def picture(kind):
-    """Bekeretezett kép: 0 = halcsontváz, 1 = cicaportré, 2 = gombolyag."""
-    w, h = (30, 24) if kind != 1 else (24, 30)
-    c = Canvas(w + 2, h + 4)
-    gold = Ramp(['#7a5212', '#b07c1e', '#dba83a', '#f6d778'], '#3f2a08')
-    wood = WOOD
-    fr = gold if kind != 2 else wood
-    ox, oy = 1, 3
-    c.fill(c.rect(ox, oy, ox + w, oy + h), fr.line)
-    c.fill(c.rect(ox + 1, oy + 1, ox + w - 1, oy + h - 1), fr[2])
-    c.fill(c.rect(ox + 1, oy + 1, ox + w - 1, oy + 2), fr[3]); c.fill(c.rect(ox + 1, oy + 1, ox + 2, oy + h - 1), fr[3])
-    c.fill(c.rect(ox + 1, oy + h - 2, ox + w - 1, oy + h - 1), fr[1]); c.fill(c.rect(ox + w - 2, oy + 1, ox + w - 1, oy + h - 1), fr[1])
-    c.fill(c.rect(ox + 3, oy + 3, ox + w - 3, oy + h - 3), fr.line)
-    ix0, iy0, ix1, iy1 = ox + 4, oy + 4, ox + w - 4, oy + h - 4
-    cx, cy = (ix0 + ix1) / 2, (iy0 + iy1) / 2
-    if kind == 0:
-        c.fill(c.rect(ix0, iy0, ix1, iy1), rgb('#2f7f86'))
-        c.fill(c.rect(ix0, iy1 - 3, ix1, iy1), rgb('#256a70'))
-        bone = rgb('#f4ecd8')
-        c.fill(c.rect(int(cx) - 7, int(cy), int(cx) + 6, int(cy) + 1), bone)
-        for k in range(-5, 5, 2):
-            c.pxs([(int(cx) + k, int(cy) - 2), (int(cx) + k, int(cy) - 1), (int(cx) + k, int(cy) + 1), (int(cx) + k, int(cy) + 2)], bone)
-        hd = c.ellipse(cx + 7.5, cy + 0.5, 3.2, 3.2) & c.rect(ix0, iy0, ix1, iy1)
-        c.fill(hd, bone); c.px(int(cx) + 8, int(cy) - 1, rgb('#2f7f86'))
-        c.pxs([(int(cx) - 8, int(cy) - 3), (int(cx) - 9, int(cy) - 4), (int(cx) - 8, int(cy) + 3), (int(cx) - 9, int(cy) + 4), (int(cx) - 8, int(cy) - 2), (int(cx) - 8, int(cy) + 2)], bone)
-    elif kind == 1:
-        c.fill(c.rect(ix0, iy0, ix1, iy1), rgb('#d9a441'))
-        c.fill(c.rect(ix0, iy0, ix1, iy0 + 3), rgb('#e9bd5f'))
-        dark = Ramp(['#2a2530', '#3d3745', '#58506a', '#7a7090'], '#17131c')
-        bust = c.ellipse(cx, iy1 + 2, 7.5, 8) & c.rect(ix0, iy0, ix1, iy1)
-        c.ball(bust, cx, iy1 + 2, 7.5, 8, dark)
-        hd = c.ellipse(cx, cy - 1, 5.6, 5.0)
-        ears = c.poly([(cx - 5.5, cy - 2), (cx - 4.5, cy - 9), (cx - 1, cy - 5)]) | c.poly([(cx + 5.5, cy - 2), (cx + 4.5, cy - 9), (cx + 1, cy - 5)])
-        c.ball((hd | ears) & c.rect(ix0, iy0, ix1, iy1), cx, cy - 1, 6.5, 6.5, dark)
-        c.px(int(cx) - 3, int(cy) - 1, rgb('#f6e27a')); c.px(int(cx) + 2, int(cy) - 1, rgb('#f6e27a'))
-        c.px(int(cx), int(cy) + 1, rgb('#f29aa8'))
-        # csokornyakkendő
-        c.pxs([(int(cx) - 2, int(cy) + 5), (int(cx) - 1, int(cy) + 5), (int(cx) + 1, int(cy) + 5), (int(cx) + 2, int(cy) + 5), (int(cx) - 2, int(cy) + 6), (int(cx) + 2, int(cy) + 6), (int(cx), int(cy) + 5)], rgb('#c8323c'))
-    else:
-        c.fill(c.rect(ix0, iy0, ix1, iy1), rgb('#f3d9c9'))
-        pink = Ramp(['#9a3a5e', '#c9577f', '#ea86a4', '#ffc0d0'], '#5a1c36')
-        b = c.ellipse(cx - 1, cy, 5.6, 5.6)
-        c.ball(b, cx - 1, cy, 5.6, 5.6, pink)
-        for k in range(-4, 5, 2):
-            c.pxs([(int(cx) - 1 + k, int(cy) - 4 + abs(k) // 2), (int(cx) + k, int(cy) + abs(k) // 2 - 1)], pink[0])
-        c.pxs([(int(cx) + 5, int(cy) + 4), (int(cx) + 6, int(cy) + 5), (int(cx) + 7, int(cy) + 5), (int(cx) + 8, int(cy) + 4), (int(cx) + 9, int(cy) + 5)], pink[1])
-    # akasztó
-    c.px((w + 2) // 2, 1, rgb('#5a4a3a')); c.px((w + 2) // 2 - 1, 2, rgb('#5a4a3a')); c.px((w + 2) // 2 + 1, 2, rgb('#5a4a3a'))
-    return c
-
-def shelf():
-    """Fali polc cserepes macskamentával, könyvekkel és konzervvel."""
-    w, h = 56, 34
-    c = Canvas(w, h)
-    green = Ramp(['#2c5a2a', '#3f8038', '#62a84c', '#9bd46e'], '#1a3519')
-    pot = Ramp(['#8a3f22', '#b85c30', '#dc8046', '#f4aa72'], '#4a1f0f')
-    by = 24
-    # növény
-    for (lx, ly, r, a) in ((12, 9, 4.6, 0.3), (17, 7, 4.2, -0.4), (9, 13, 3.6, 0.8), (20, 12, 3.6, -0.9), (14.5, 5, 3.4, 0.0)):
-        leaf = c.ellipse(lx, ly, r, r * 0.62, a)
-        c.ball(leaf, lx, ly, r, r * 0.62, green, ang=a)
-    c.fill(c.rect(14, 10, 15, 17), green[0])
-    p = c.poly([(9, 16), (20.5, 16), (18.5, by), (11, by)])
-    c.ball(p, 14.5, 20, 7, 6, pot)
-    c.fill(c.rect(8, 15, 21, 17), pot[2]); c.fill(c.rect(8, 15, 21, 16), pot[3])
-    # könyvek
-    bx = 27
-    for (bw, bh, colr) in ((4, 14, ['#234a8a', '#3672c4', '#62a3ea']), (3, 12, ['#8e1f2a', '#c8323c', '#ee5a5f']), (5, 15, ['#6b5a1e', '#a88e2e', '#d8bd4c']), (3, 11, ['#2c5a2a', '#3f8038', '#62a84c'])):
-        c.fill(c.rect(bx, by - bh, bx + bw, by), rgb(colr[1]))
-        c.fill(c.rect(bx, by - bh, bx + 1, by), rgb(colr[2]))
-        c.fill(c.rect(bx + bw - 1, by - bh, bx + bw, by), rgb(colr[0]))
-        c.fill(c.rect(bx + 1, by - bh + 2, bx + bw - 1, by - bh + 3), rgb('#f4ecd8'))
-        bx += bw
-    # halkonzerv
-    can = Ramp(['#6f7684', '#99a1b0', '#c3cad6', '#eef2f7'], '#353a45')
-    cm = c.rect(45, by - 7, 53, by)
-    c.tube(cm, 49, by - 7, 49, by, 4.2, can)
-    c.fill(c.rect(45, by - 5, 53, by - 2), rgb('#3672c4'))
-    c.pxs([(47, by - 4), (48, by - 4), (49, by - 4), (50, by - 3), (50, by - 5), (48, by - 3)], rgb('#f4ecd8'))
-    c.outline()
-    # polclap + konzolok
-    c.fill(c.rect(1, by, w - 1, by + 5), WOOD.line)
-    c.fill(c.rect(2, by + 1, w - 2, by + 4), WOOD[2])
-    c.fill(c.rect(2, by + 1, w - 2, by + 2), WOOD[3])
-    c.fill(c.rect(2, by + 3, w - 2, by + 4), WOOD[1])
-    for bxk in (8, w - 11):
-        tri = c.poly([(bxk, by + 5), (bxk + 3, by + 5), (bxk + 3, by + 10), (bxk, by + 7)])
-        c.fill(tri, WOOD[1])
-        c.fill(c.rect(bxk - 1, by + 5, bxk, by + 8), WOOD.line)
-        c.fill(c.rect(bxk + 3, by + 5, bxk + 4, by + 10), WOOD.line)
-    return c
-
-def radiator():
-    w, h = 50, 30
-    c = Canvas(w, h)
-    met = Ramp(['#9a9c9e', '#c9cbcc', '#eceeee', '#ffffff'], '#55585c')
-    for i in range(8):
-        x = 2 + i * 6
-        m = c.rect(x, 3, x + 5, h - 4)
-        c.tube(m, x + 2.5, 3, x + 2.5, h, 2.6, met)
-        c.fill(c.rect(x, 3, x + 5, 4), met[3]); c.fill(c.rect(x, h - 5, x + 5, h - 4), met[0])
-    c.fill(c.rect(1, 6, w - 1, 8), met[1]); c.fill(c.rect(1, h - 9, w - 1, h - 7), met[1])
-    c.outline()
-    # lábak, szelep
-    c.fill(c.rect(5, h - 4, 7, h), met.line); c.fill(c.rect(w - 7, h - 4, w - 5, h), met.line)
-    c.fill(c.rect(0, 9, 2, 12), rgb('#c8323c'))
-    return c
 
 def trim_tile():
     """Emeletelválasztó párkány (csempézhető), alatta árnyék."""
@@ -255,6 +156,7 @@ def trim_tile():
     c.a[12:14, :] = (60, 40, 20, 34)
     return c
 
+
 def baseboard_tile():
     c = Canvas(TILE, 12)
     c.fill(c.rect(0, 0, TILE, 12), FRAME.line)
@@ -264,6 +166,7 @@ def baseboard_tile():
     c.fill(c.rect(0, 9, TILE, 12), FRAME[1])
     c.fill(c.rect(0, 11, TILE, 12), FRAME[0])
     return c
+
 
 def sign_plate():
     """Zománcozott kék emelettábla (a szöveget a játék írja rá)."""
@@ -280,6 +183,7 @@ def sign_plate():
     for (x, y) in ((4, h // 2), (w - 5, h // 2)):
         c.px(x, y, rgb('#c9cbcc')); c.px(x, y - 1, rgb('#f4f1e6'))
     return c
+
 
 # ---------- kilátás az ablakból ----------
 def skyline_tile():
@@ -326,6 +230,7 @@ def skyline_tile():
         x += bw + rnd.choice([2, 4, 8])
     return c
 
+
 def clouds():
     """Három felhő egy 72x24-es cellákból álló lapon."""
     cw, ch = 72, 24
@@ -352,6 +257,7 @@ def clouds():
         c.fill(below_free(1), cl[0])
         out.paste(c.image(), (i * cw, 0))
     return out
+
 
 def sky_gradient():
     cols = ['#58a6e0', '#66b0e6', '#77bbea', '#8ac6ee', '#9fd1f1', '#b4dbf4', '#c9e6f7', '#dcf0fa']
