@@ -19,6 +19,11 @@ const SLAB := 36.0                   # a födém vastagsága (floor_slice.gd)
 ## mérve). Egy faltömb 192 px széles és 256 px magas, a képernyő 720 px széles.
 ## 0 = nincs korlát. Nagyobb szám = ritkábban ismétlődő, de üresebb fal.
 const MIN_SAME_DISTANCE := 400.0
+## Az árnyékképek (tools/art/shadows.py PAD) ennyi képponttal nagyobbak a tárgynál.
+const SHADOW_PAD := 16.0
+## A szoba árnyékszínének (zones.gd "shadow") átlátszóságát ennyivel szorozzuk:
+## nagyobb szám = sötétebb árnyék a falon.
+const SHADOW_STRENGTH := 2.2
 const SIGN_Y := 0.1                  # az emelettábla magassága a tömbben (fent, hogy a bútorok elférjenek alatta)
 
 var depth: Node
@@ -36,10 +41,7 @@ func build() -> void:
 
 
 func _tex(theme_id: String, file: String) -> Texture2D:
-	var path := "res://assets/themes/%s/%s.png" % [theme_id, file]
-	if not _textures.has(path):
-		_textures[path] = load(path)
-	return _textures[path]
+	return _load("res://assets/themes/%s/%s.png" % [theme_id, file])
 
 
 func update_around(center: Vector2, view: Vector2) -> void:
@@ -243,34 +245,53 @@ func _make_chunk(cx: int, cy: int) -> Array:
 		return nodes
 	var tex: Texture2D = item["tex"]
 	var pos: Vector2 = item["pos"]
+	var sh_tex := _shadow_tex(tex)
 	match item["kind"]:
 		"furn":
-			var sh: Sprite2D = depth.sprite(tex, S, pos + Vector2(4, 0) * _u, Rect2(), Vector2(0.5, 1.0))
-			sh.modulate = shadow
-			sh.z_index = 2
-			nodes.append(sh)
-			nodes.append(depth.sprite(tex, S_FURN, pos, Rect2(), Vector2(0.5, 1.0)))
+			_add_shadow(nodes, sh_tex, tex, S_FURN, pos, Vector2(0.5, 1.0), shadow)
+			_add_object(nodes, tex, S_FURN, pos, Vector2(0.5, 1.0))
 		"pic":
-			_add_picture(nodes, tex, pos, shadow)
+			_add_shadow(nodes, sh_tex, tex, S, pos, Vector2(0.5, 0.5), shadow)
+			_add_object(nodes, tex, S, pos, Vector2(0.5, 0.5))
 		"hang":
-			nodes.append(depth.sprite(tex, S_DECOR, pos, Rect2(), Vector2(0.5, 0.0)))
+			_add_shadow(nodes, sh_tex, tex, S_DECOR, pos, Vector2(0.5, 0.0), shadow)
+			_add_object(nodes, tex, S_DECOR, pos, Vector2(0.5, 0.0))
 		"decor":
-			var sh2: Sprite2D = depth.sprite(tex, S, pos + Vector2(5, 7) * _u, Rect2(), Vector2(0.5, 0.5))
-			sh2.modulate = shadow
-			sh2.z_index = 1
-			nodes.append(sh2)
-			nodes.append(depth.sprite(tex, S_DECOR, pos, Rect2(), Vector2(0.5, 0.5)))
+			_add_shadow(nodes, sh_tex, tex, S_DECOR, pos, Vector2(0.5, 0.5), shadow)
+			_add_object(nodes, tex, S_DECOR, pos, Vector2(0.5, 0.5))
 	return nodes
 
 
-func _add_picture(nodes: Array, tex: Texture2D, pos: Vector2, shadow: Color) -> void:
-	var sh: Sprite2D = depth.sprite(tex, S, pos + Vector2(2, 3) * _u, Rect2(), Vector2(0.5, 0.5))
-	sh.modulate = shadow
-	sh.z_index = 1
-	nodes.append(sh)
-	var sp: Sprite2D = depth.sprite(tex, S, pos, Rect2(), Vector2(0.5, 0.5))
+## A tárgy maga; mindig az árnyékok fölött (a szomszéd tárgy árnyéka sem takarja).
+func _add_object(nodes: Array, tex: Texture2D, s: float, pos: Vector2, anchor: Vector2) -> void:
+	var sp: Sprite2D = depth.sprite(tex, s, pos, Rect2(), anchor)
 	sp.z_index = 2
 	nodes.append(sp)
+
+
+## A tárgy saját árnyékképe (<név>_sh.png, lásd tools/art/shadows.py).
+func _shadow_tex(tex: Texture2D) -> Texture2D:
+	return _load(tex.resource_path.get_basename() + "_sh.png")
+
+
+func _load(path: String) -> Texture2D:
+	if not _textures.has(path):
+		_textures[path] = load(path)
+	return _textures[path]
+
+
+## Valósághű árnyék a tárgy mögé, ugyanarra a rétegre, hogy pontosan együtt
+## mozogjon vele. Az árnyékkép minden oldalon SHADOW_PAD képponttal nagyobb,
+## és a fény iránya, a faltól való távolság és a lágy szél már bele van rajzolva;
+## itt csak a szoba árnyékszínét kapja meg.
+func _add_shadow(nodes: Array, sh_tex: Texture2D, tex: Texture2D, s: float, pos: Vector2, anchor: Vector2, shadow: Color) -> void:
+	if sh_tex == null:
+		return
+	var sh: Sprite2D = depth.sprite(sh_tex, s, pos, Rect2(), Vector2.ZERO)
+	sh.offset = -(Vector2(SHADOW_PAD, SHADOW_PAD) + (tex.get_size() * anchor).round())
+	sh.modulate = Color(shadow.r, shadow.g, shadow.b, clampf(shadow.a * SHADOW_STRENGTH, 0.0, 0.9))
+	sh.z_index = 1
+	nodes.append(sh)
 
 
 func _add_sign(nodes: Array, pos: Vector2, text: String) -> void:

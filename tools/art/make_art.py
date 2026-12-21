@@ -45,7 +45,7 @@ save(hud.icons(), 'icons.png')
 for tid, files in themes.build_all().items():
     os.makedirs(os.path.join(OUT, 'themes', tid), exist_ok=True)
     for name, cv in files.items():
-        cv.image().save(os.path.join(OUT, 'themes', tid, name))
+        (cv if isinstance(cv, Image.Image) else cv.image()).save(os.path.join(OUT, 'themes', tid, name))
     print(f'themes/{tid}: {len(files)} kép')
 
 # háztető és felhőszintek: assets/roof/...

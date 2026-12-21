@@ -61,6 +61,7 @@ class Canvas:
         yy, xx = np.mgrid[0:h * k, 0:w * k]
         self.X = (xx + 0.5) / k
         self.Y = (yy + 0.5) / k
+        self.u = 1.0 / k               # egy valódi képpont logikai egységben
 
     def at(self, mask, x, y):
         """Egy maszk értéke a logikai (x, y) pixelben."""
@@ -121,8 +122,91 @@ class Canvas:
         for x, y in pts:
             self.px(x, y, color)
 
+    # ---- valódi képpontos (natív felbontású) rajzolás ----
+    # Ezek a függvények a vászon saját képpontjaiban dolgoznak: K = 2 esetén
+    # egy dot() fél logikai pixel, így a nagyobb tárgyak részletei (vonalak,
+    # csillanások, szemek, betűk) is a valódi felbontásukban készülnek,
+    # nem 2x2-es kockákból.
+    def dot(self, x, y, color):
+        k = self.k
+        X, Y = int(math.floor(x * k + 1e-6)), int(math.floor(y * k + 1e-6))
+        H, W = self.a.shape[:2]
+        if 0 <= X < W and 0 <= Y < H:
+            col = color if len(color) == 4 else rgb(color)
+            if col[3] == 255 or self.a[Y, X, 3] == 0:
+                self.a[Y, X] = col
+            else:
+                al = col[3] / 255.0
+                d = self.a[Y, X].astype(float)
+                d[:3] = np.array(col[:3]) * al + d[:3] * (1 - al)
+                self.a[Y, X] = d.astype(np.uint8)
+
+    def dots(self, pts, color):
+        for x, y in pts:
+            self.dot(x, y, color)
+
+    def line(self, x0, y0, x1, y1, color, mask=None):
+        """1 valódi képpont vastag egyenes (logikai végpontokkal)."""
+        k = self.k
+        a0, b0 = x0 * k, y0 * k
+        a1, b1 = x1 * k, y1 * k
+        n = int(max(abs(a1 - a0), abs(b1 - b0))) + 1
+        for i in range(n + 1):
+            t = i / n
+            X, Y = int(math.floor(a0 + (a1 - a0) * t)), int(math.floor(b0 + (b1 - b0) * t))
+            if 0 <= Y < self.a.shape[0] and 0 <= X < self.a.shape[1] and (mask is None or mask[Y, X]):
+                self.a[Y, X] = color if len(color) == 4 else rgb(color)
+
+    def polyline(self, pts, color, mask=None):
+        for i in range(len(pts) - 1):
+            self.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], color, mask)
+
+    def hl(self, x0, x1, y, color):
+        """Vízszintes, 1 valódi képpont vastag vonal."""
+        self.fill(self.rect(x0, y, x1, y + self.u), color)
+
+    def vl(self, x, y0, y1, color):
+        """Függőleges, 1 valódi képpont vastag vonal."""
+        self.fill(self.rect(x, y0, x + self.u, y1), color)
+
+    def inner(self, mask, dirs):
+        """A maszk belső széle a megadott irányokból (1 valódi képpont)."""
+        return self.edge_of(mask, dirs)
+
+    def rim(self, mask, hi=None, lo=None):
+        """1 képpontos csillanás a maszk bal-felső, árnyék a jobb-alsó belső szélén."""
+        if hi is not None:
+            self.fill(self.edge_of(mask, ((0, -1), (-1, 0))), hi)
+        if lo is not None:
+            self.fill(self.edge_of(mask, ((0, 1), (1, 0))), lo)
+
+    def speckle(self, mask, colors, density, seed=1):
+        """Apró, valódi képpontos foltok (anyagszerkezet: fa, kő, szövet, festék)."""
+        rnd = np.random.default_rng(seed)
+        r = rnd.random(mask.shape)
+        pick = rnd.integers(0, len(colors), mask.shape)
+        for i, col in enumerate(colors):
+            m = mask & (r < density) & (pick == i)
+            self.a[m] = col if len(col) == 4 else rgb(col)
+
+    def grain(self, mask, color, spacing=3.0, wave=0.8, freq=0.35, seed=2, vertical=False, gap=0.25):
+        """Fa erezete: hullámos, szaggatott 1 képpontos vonalak."""
+        rnd = np.random.default_rng(seed)
+        A, B = (self.Y, self.X) if vertical else (self.X, self.Y)
+        ph = rnd.random() * 6.28
+        v = (B + wave * np.sin(A * freq + ph) + 0.6 * np.sin(A * freq * 0.37 + ph * 2)) / spacing
+        line = (np.abs(v - np.round(v)) * spacing) < (self.u * 0.6)
+        brk = np.sin(A * 0.9 + np.round(v) * 2.3) > (1 - 2 * gap)
+        self.a[mask & line & ~brk] = color if len(color) == 4 else rgb(color)
+
     def tone(self, mask, L, ramp, thr):
-        """L (0..1 fényesség) alapján tónus a skáláról."""
+        """L (0..1 fényesség) alapján tónus a skáláról.
+        Nagyobb felbontásnál (K > 1) a tónushatárok mentén finom, sakktáblás
+        átmenet (dithering) van, ahogy egy pixelgrafikus rajzolná."""
+        if self.k > 1:
+            H, W = L.shape
+            yy, xx = np.mgrid[0:H, 0:W]
+            L = L + np.where((xx + yy) % 2 == 0, 0.022, -0.022)
         idx = np.digitize(L, thr)
         out = np.zeros(self.a.shape, np.uint8)
         for i in range(len(thr) + 1):
