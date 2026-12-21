@@ -19,11 +19,15 @@ extends Node
 const Zones := preload("res://scripts/zones.gd")
 const Pickup := preload("res://scripts/pickup.gd")
 const Enemy := preload("res://scripts/enemy.gd")
+const DiscoPad := preload("res://scripts/disco_pad.gd")
 
 ## Minden szintnek saját, a témájához illő kaparófa-készlete van
 ## (assets/posts/<téma-id>/, lásd tools/art/posts.py): lapok, oszlop,
 ## oszlopfej, talp és lógó játékok. Az elrendezésük minden témában azonos.
+## Ami egy témából hiányzik (pl. oszlopfej), az ott nem rajzolódik ki; ahol
+## nincs pads.png (diszkó), ott a lap a padló mintájára készül (disco_pad.gd).
 const SKIN_FILES := ["pads", "post_body", "post_top", "post_base", "toys"]
+const DISCO_TILE := 32.0                          # ekkora egy csempe a diszkólapon (rajzpixel)
 
 const SECTION_W := 960.0
 const SECTION_MARGIN := 30.0
@@ -49,6 +53,8 @@ var depth: Node
 var _sections := {}       # Vector2i(szakasz, emelet) -> Array[Node]
 var _collected := {}      # felvett jutifalik kulcsai
 var _skins := {}          # téma-id -> {"pads": Texture2D, ...}
+var _blink_time := 0.0    # a diszkólapok villogása (a padlóval egy ütemben, lásd floor_layer.gd)
+var _blink := 0
 
 
 func _rng(section: int, story: int, salt := 0) -> RandomNumberGenerator:
@@ -75,13 +81,23 @@ func update_around(center: Vector2, view: Vector2) -> void:
 			_sections.erase(k)
 
 
+func _process(delta: float) -> void:
+	_blink_time += delta
+	var b := int(_blink_time * 2.0)
+	if b != _blink:
+		_blink = b
+		get_tree().call_group("disco_pad", "set_blink", b)
+
+
 ## A szint kaparófa-készlete (a textúrák témánként egyszer töltődnek be).
 func skin(story: int) -> Dictionary:
-	var id: String = Zones.zone_theme(story)["id"]
+	var theme: Dictionary = Zones.zone_theme(story)
+	var id: String = theme["id"]
 	if not _skins.has(id):
-		var d := {}
+		var d := {"floor": theme["floor"]}
 		for f in SKIN_FILES:
-			d[f] = load("res://assets/posts/%s/%s.png" % [id, f])
+			var path := "res://assets/posts/%s/%s.png" % [id, f]
+			d[f] = load(path) if ResourceLoader.exists(path) else null
 		_skins[id] = d
 	return _skins[id]
 
@@ -291,7 +307,8 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, co
 		var body_sp: Sprite2D = depth.sprite(post_body, POST_S, Vector2(post["x"], top), Rect2(0, 0, post_body.get_width(), art_len))
 		body_sp.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		nodes.append(body_sp)
-		nodes.append(depth.sprite(sk["post_top"], POST_S, Vector2(post["x"], top)))
+		if sk["post_top"] != null:
+			nodes.append(depth.sprite(sk["post_top"], POST_S, Vector2(post["x"], top)))
 		nodes.append(depth.sprite(post_base, POST_S, Vector2(post["x"], float(post["bottom"])), Rect2(), Vector2(0.5, 1.0)))
 
 	# A lap szeletei hátulról előre; a leghátsó sötétebb, a legelső a részletes homloklap.
@@ -299,6 +316,27 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, co
 	var n := PAD_SLICES.size()
 	for i in n:
 		var s: float = PAD_SLICES[i]
+		var shade := lerpf(0.78, 1.0, float(i) / (n - 1))
+		if sk["pads"] == null:
+			# nincs kész kép: a lap a padló villogó csempéiből áll
+			var dp := DiscoPad.new()
+			dp.w = w_art
+			dp.tiles = maxi(1, roundi(w_art / DISCO_TILE))
+			dp.row = mini(floori(i / 3.0), 1)      # a homloklap az első csempesor oldala
+			dp.joint = i % 3 == 0
+			dp.front = i == n - 1
+			dp.back = i == 0
+			dp.shade = shade
+			dp.pad_seed = hash([roundi(x), roundi(y)])
+			dp.style = sk["floor"]
+			dp.blink = _blink
+			dp.scale = depth.art_scale(s)
+			dp.position = Vector2(x, y)
+			dp.z_index = -2
+			dp.add_to_group("disco_pad")
+			depth.layer(s).add_child(dp)
+			nodes.append(dp)
+			continue
 		var kind := 2 + (i % 2)
 		if i == 0:
 			kind = 1
@@ -307,7 +345,6 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, co
 		var region := Rect2(kind * PAD_CELL_W, row_y_px, w_art, PAD_H_ART)
 		var sp: Sprite2D = depth.sprite(sk["pads"], s, Vector2(x, y), region)
 		sp.z_index = -2
-		var shade := lerpf(0.78, 1.0, float(i) / (n - 1))
 		sp.modulate = Color(shade, shade, shade)
 		nodes.append(sp)
 

@@ -5,8 +5,9 @@ kaparófa-készlete van az assets/posts/<id>/ mappában:
 
   pads.png       lapok atlasza: oszlopok = elöl, hátul, köztes A, köztes B;
                  sorok = színváltozat * 5 + szélesség-index (12 px magas sorok)
+                 (a diszkóban nincs: ott a lapokat a játék rajzolja)
   post_body.png  az oszlop függőlegesen ismétlődő darabja
-  post_top.png   az oszlop teteje (a lap alatt látszik ki)
+  post_top.png   az oszlop teteje, a lap alatt látszik ki (elhagyható)
   post_base.png  az oszlop talpa
   toys.png       három lógó játék, 11x22-es cellákban
 
@@ -30,6 +31,11 @@ LIGHT = (-0.42, -0.72, 0.55)
 
 def mix(a, b, t):
     return tuple(int(round(a[i] * (1 - t) + b[i] * t)) for i in range(3)) + (255,)
+
+
+def mix_floor(a, b, t):
+    """Mint a mix, de lefelé kerekít (az eredeti kaparófa színeihez)."""
+    return tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3)) + (255,)
 
 
 def dark(c, f):
@@ -66,6 +72,12 @@ def round_corners(c, line):
         c.a[y, x] = (0, 0, 0, 0)
     for (x, y) in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)):
         c.a[y, x] = line
+
+
+def round_corners_top(c, line):
+    w = c.w
+    c.a[0, 0] = c.a[0, w - 1] = (0, 0, 0, 0)
+    c.a[1, 1] = c.a[1, w - 2] = line
 
 
 def mid_slice(w, top, under, line, back, speck=None, seed=0, shape=None):
@@ -134,149 +146,141 @@ def ball_toy(string_len, cy, r, ramp):
 
 
 # ================================================================ Nagyi nappalija
-# Virágos kárpitozott párna, alján horgolt csipkeszegély; az oszlopon kötött
-# csíkos "zokni", diófa esztergált fej és oroszlánkarmos talp.
+# Az eredeti, klasszikus kaparófa: plüss lapok mancs-emblémával, szizálkötéllel
+# tekert oszlop, fa talp, lógó labda, toll és csengő.
 
-WALNUT = Ramp(['#3e2414', '#5c3720', '#7f4f2e', '#a06a42'], '#22130a')
-LACE = rgb('#f7f0e0')
-LACE_D = rgb('#d9ccb0')
-
-NAGYI_VARIANTS = [
-    # alap tónusok (sötét..világos), körvonal, virág, virágközép, levél
-    dict(fab=Ramp(['#7a3446', '#9c4a5c', '#b9677a', '#d68e9e'], '#45182a'),
-         flower=rgb('#fbe9d6'), center=rgb('#e8b04a'), leaf=rgb('#7d9a62')),
-    dict(fab=Ramp(['#4c5f3e', '#647c52', '#7f9a6a', '#a3bb8c'], '#28341f'),
-         flower=rgb('#f2a3b4'), center=rgb('#fff0c8'), leaf=rgb('#3d4f30')),
-    dict(fab=Ramp(['#8a6420', '#b0842e', '#cfa244', '#e6c46c'], '#4c3510'),
-         flower=rgb('#c7414f'), center=rgb('#ffe9a8'), leaf=rgb('#6b7a3a')),
+FABRICS = [
+    Ramp(['#4d3a78', '#6b54a3', '#8f78c9', '#b7a4e6'], '#2a1d47'),   # levendula
+    Ramp(['#1f5e63', '#2f8a86', '#52b3a4', '#8fdcc4'], '#12383d'),   # türkiz
+    Ramp(['#8c3b4a', '#c25a63', '#e58a84', '#ffc0ad'], '#4f1d2a'),   # lazac
 ]
+SISAL = Ramp(['#8a6230', '#b98d4c', '#dcb876', '#f3dca4'], '#4a3216')
+WOOD = Ramp(['#5a3a20', '#80552f', '#a87644', '#c99a63'], '#33200f')
 
 
-def nagyi_front(w, v):
-    fab = v['fab']
+def nagyi_front(w, fab):
     c = Canvas(w, PAD_H)
-    c.fill(c.rect(0, 0, w, 10), fab.line)
-    c.fill(c.rect(1, 1, w - 1, 9), fab[2])
-    c.fill(c.rect(1, 1, w - 1, 2), fab[3])                 # paszpól a tetején
-    c.fill(c.rect(1, 2, w - 1, 3), mix(fab[3], fab[2], 0.5))
-    c.fill(c.rect(1, 8, w - 1, 9), fab[1])                 # alsó árnyék
-    for x in range(2, w - 2, 3):                           # paszpól csavarodása
-        c.px(x, 1, fab[2])
-    # apró virágminta, soronként eltolva
-    for i, x in enumerate(range(5, w - 4, 9)):
-        y = 4 if i % 2 == 0 else 6
-        c.pxs([(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)], v['flower'])
-        c.px(x, y, v['center'])
-        c.px(x + 2, y + 1, v['leaf'])
-        if i % 2:
-            c.px(x - 2, y - 1, v['leaf'])
-    round_corners_top(c, fab.line)
-    # horgolt csipke az alján: fehér cakkok, köztük átlátszó
-    for x in range(0, w):
-        c.a[9, x] = LACE if 0 < x < w - 1 else fab.line
-        k = x % 4
-        if 0 < x < w - 1:
-            if k in (1, 2):
-                c.a[10, x] = LACE
-            elif k == 3:
-                c.a[10, x] = LACE_D
-            else:
-                c.a[10, x] = (0, 0, 0, 0)
-            c.a[11, x] = LACE_D if k in (1, 2) else (0, 0, 0, 0)
-        else:
-            c.a[10, x] = (0, 0, 0, 0)
-            c.a[11, x] = (0, 0, 0, 0)
-    for x in range(2, w - 2, 4):
-        c.px(x, 9, LACE_D)                                 # lyukak a csipkében
+    line = fab.line
+    c.fill(c.rect(0, 0, w, PAD_H), line)
+    # belső felület (1 px körvonal, lekerekített sarkok)
+    inner = c.rect(1, 1, w - 1, PAD_H - 1)
+    c.fill(inner, fab[2])
+    c.fill(c.rect(1, 1, w - 1, 2), fab[3])                 # bolyhos felső él
+    c.fill(c.rect(1, 2, w - 1, 3), fab[3])
+    c.fill(c.rect(1, PAD_H - 4, w - 1, PAD_H - 2), fab[1])  # alsó árnyék
+    c.fill(c.rect(1, PAD_H - 2, w - 1, PAD_H - 1), fab[0])
+    # bolyhok a felső élen és öltések
+    rnd = random.Random(w * 7 + len(fab.t[0]))
+    for x in range(2, w - 2):
+        if rnd.random() < 0.35:
+            c.px(x, 3, fab[3])
+        if rnd.random() < 0.18:
+            c.px(x, 2, fab[2])
+    for x in range(4, w - 4, 4):
+        c.px(x, 6, fab[1]); c.px(x + 1, 6, fab[3])
+    # lekerekített sarkok
+    for (x, y) in ((0, 0), (w - 1, 0), (0, PAD_H - 1), (w - 1, PAD_H - 1)):
+        c.a[y, x] = (0, 0, 0, 0)
+    for (x, y) in ((1, 1), (w - 2, 1), (1, PAD_H - 2), (w - 2, PAD_H - 2)):
+        c.a[y, x] = line
+    # mancs-embléma középen
+    mx = w // 2
+    paw = fab[0]
+    c.pxs([(mx - 1, 7), (mx, 7), (mx - 1, 8), (mx, 8), (mx - 2, 5), (mx + 1, 5), (mx - 3, 7), (mx + 2, 7)], paw)
     return c
 
 
-def round_corners_top(c, line):
-    w = c.w
-    c.a[0, 0] = c.a[0, w - 1] = (0, 0, 0, 0)
-    c.a[1, 1] = c.a[1, w - 2] = line
+def nagyi_mid(w, fab, variant, back=False):
+    """Közbülső szelet: felül a lap teteje (világos plüss), alul az alja (sötét).
 
-
-def nagyi_mid(w, v, kind, back):
-    fab = v['fab']
-    top = fab[3] if kind == 0 else mix(fab[3], fab[2], 0.35)
-    return mid_slice(w, top, mix(fab[0], fab.line, 0.3), fab.line, back,
-                     speck=(v['flower'], 0.05), seed=kind)
+    Ezekből csak a kilógó perem látszik: felülről nézve a felső sorok (a lap
+    teteje), alulról az alsók (a lap alja), oldalról a szélső oszlopok.
+    """
+    c = Canvas(w, PAD_H)
+    half = PAD_H // 2
+    top = fab[3] if variant == 0 else mix_floor(fab[3], fab[2], 0.30)
+    under = mix_floor(fab[0], fab.line, 0.25) if variant == 0 else mix_floor(fab[0], fab.line, 0.5)
+    c.fill(c.rect(0, 0, w, half), top)
+    c.fill(c.rect(0, half, w, PAD_H), under)
+    rnd = random.Random(w * 13 + variant * 101)
+    for x in range(1, w - 1):
+        for y in range(0, half):
+            if rnd.random() < 0.08:
+                c.px(x, y, fab[2])
+    if back:
+        c.fill(c.rect(0, 0, w, 1), fab.line)
+        c.fill(c.rect(0, PAD_H - 1, w, PAD_H), fab.line)
+        c.fill(c.rect(0, 0, 1, PAD_H), fab.line)
+        c.fill(c.rect(w - 1, 0, w, PAD_H), fab.line)
+    return c
 
 
 def nagyi_post_body():
-    red = Ramp(['#6e1e2a', '#962c3a', '#bb4552', '#d9707a'], '#3a0e16')
-    cream = Ramp(['#b8a98a', '#d8cbab', '#efe5cc', '#fffaf0'], '#5e5440')
-    w, h = 16, 12
-
-    def col(x, y, i):
-        ramp = cream if y >= 8 else red
-        k = (x - 2) % 4
-        if k in (0, 3) and (y % 2 == 0):           # kötött szemek "V" alakja
-            i -= 1
-        if k == 3:
-            i -= 1
-        return ramp[i]
-    return post_canvas(w, h, 2, 14, col, red.line)
-
-
-def nagyi_post_top():
-    w, h = 18, 4
+    """Szizálkötéllel tekert oszlop függőlegesen csempézhető darabja (18x12)."""
+    w, h = 18, 12
     c = Canvas(w, h)
-    m = c.rect(1, 0, w - 1, h)
-    c.tube(m, w / 2, -2, w / 2, h + 2, w / 2 - 0.5, WALNUT)
-    c.fill(c.rect(1, h - 1, w - 1, h), WALNUT[1])
-    c.fill(c.rect(0, 0, 1, h), WALNUT.line)
-    c.fill(c.rect(w - 1, 0, w, h), WALNUT.line)
-    c.fill(c.rect(0, h - 1, w, h), WALNUT.line)
+    x0, x1 = 3, 15
+    body = c.rect(x0, 0, x1, h)
+    c.tube(body, (x0 + x1) / 2, -5, (x0 + x1) / 2, h + 5, 6.0, SISAL, thr=(0.28, 0.5, 0.86))
+    # kötélmenetek: ferde sötét vonalak, 4 pixelenként ismétlődnek
+    for y in range(-8, h + 8, 4):
+        for x in range(x0, x1):
+            yy = y + (x - x0) // 3
+            if 0 <= yy < h:
+                cur = tuple(int(v) for v in c.a[yy, x])
+                idx = SISAL.t.index(cur) if cur in SISAL.t else 1
+                c.px(x, yy, SISAL[max(0, idx - 1)])
+    c.fill(c.rect(x0 - 1, 0, x0, h), SISAL.line)
+    c.fill(c.rect(x1, 0, x1 + 1, h), SISAL.line)
     return c
 
 
 def nagyi_post_base():
-    """Esztergált diófa talp, két kis oroszlánkarommal."""
-    w, h = 24, 7
+    """Az oszlop fa talpa (18x5)."""
+    w, h = 18, 5
     c = Canvas(w, h)
-    m = c.rect(3, 0, w - 3, 3) | c.rect(1, 3, w - 1, 5)
-    c.tube(m, w / 2, -2, w / 2, h + 2, w / 2 - 1, WALNUT)
-    c.fill(c.rect(3, 2, w - 3, 3), WALNUT[3])
-    for fx in (1, w - 6):                                  # karmok
-        c.fill(c.rect(fx, 5, fx + 5, 7), WALNUT[1])
-        c.pxs([(fx + 1, 5), (fx + 3, 5)], WALNUT[3])
-        c.pxs([(fx, 6), (fx + 2, 6), (fx + 4, 6)], WALNUT[0])
-    c.outline()
+    c.fill(c.rect(0, 0, w, h), WOOD.line)
+    c.fill(c.rect(1, 1, w - 1, h - 1), WOOD[2])
+    c.fill(c.rect(1, 1, w - 1, 2), WOOD[3])
+    c.fill(c.rect(1, h - 2, w - 1, h - 1), WOOD[1])
+    for (x, y) in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+        c.a[y, x] = (0, 0, 0, 0)
     return c
 
 
 def nagyi_toys():
-    red = Ramp(['#7a1e28', '#b0313d', '#d9545c', '#f59192'], '#3f0c14')
-    blue = Ramp(['#27467a', '#3a66a8', '#5f8fd0', '#9cc1f0'], '#142645')
-    pink = Ramp(['#b0496e', '#d86b92', '#f497b6', '#ffd0e0'], '#5a1f36')
-    # gombolyag, lógó szállal
-    a = toy_canvas(12)
-    m = a.ellipse(5.5, 16, 4.2, 4.2)
-    a.ball(m, 5.5, 16, 4.2, 4.2, red)
-    for (x, y) in ((3, 14), (4, 15), (6, 17), (7, 18), (4, 18), (7, 14)):
-        a.px(x, y, red[0])
-    a.pxs([(9, 18), (10, 19), (9, 20), (10, 21)], red[2])
-    a.outline()
-    # kék gombolyag kötőtűkkel
-    b = toy_canvas(11)
-    m = b.ellipse(5.5, 16, 4.0, 4.0)
-    b.ball(m, 5.5, 16, 4.0, 4.0, blue)
-    for i in range(9):
-        b.px(1 + i, 12 + i // 1 if i < 8 else 20, rgb('#c9ccd4'))
-    b.pxs([(1, 12), (9, 12)], rgb('#e0b04a'))
-    for i in range(8):
-        b.px(9 - i, 12 + i, rgb('#a9adb8'))
-    b.outline()
-    # pomponbojt
-    p = toy_canvas(13)
-    m = p.ellipse(5.5, 17, 3.4, 3.4)
-    p.ball(m, 5.5, 17, 3.4, 3.4, pink)
-    for (x, y) in ((2, 15), (9, 16), (3, 20), (8, 19), (5, 13)):
-        p.px(x, y, pink[3])
-    p.outline()
-    return toys_sheet([a, b, p])
+    """Lógó játékok: labda, toll, csengő. 11x22-es cellák."""
+    cw, ch = 11, 22
+    out = Image.new('RGBA', (cw * 3, ch), (0, 0, 0, 0))
+    red = Ramp(['#8e1f2a', '#c8323c', '#ee5a5f', '#ff9a94'], '#4d1018')
+    gold = Ramp(['#9a6a12', '#d49a1e', '#f6c93f', '#fff09a'], '#5a3a08')
+    blue = Ramp(['#234a8a', '#3672c4', '#62a3ea', '#a9d4ff'], '#152a52')
+    # labda
+    c = Canvas(cw, ch)
+    c.fill(c.rect(5, 0, 6, 12), rgb('#3a2a20'))
+    b = c.ellipse(5.5, 16, 3.6, 3.6)
+    c.ball(b, 5.5, 16, 3.6, 3.6, red)
+    c.outline()
+    out.paste(c.image(), (0, 0))
+    # toll
+    c = Canvas(cw, ch)
+    c.fill(c.rect(5, 0, 6, 9), rgb('#3a2a20'))
+    f = c.ellipse(5.5, 14.5, 2.6, 5.6)
+    c.ball(f, 5.5, 14.5, 2.6, 5.6, blue)
+    c.fill(c.rect(5, 9, 6, 20), blue[3])
+    c.pxs([(4, 12), (6, 14), (4, 16), (6, 18)], blue[0])
+    c.outline()
+    out.paste(c.image(), (cw, 0))
+    # csengő
+    c = Canvas(cw, ch)
+    c.fill(c.rect(5, 0, 6, 11), rgb('#3a2a20'))
+    b = c.ellipse(5.5, 15, 3.4, 3.4)
+    c.ball(b, 5.5, 15, 3.4, 3.4, gold)
+    c.fill(c.rect(3, 16, 8, 17), gold[0])
+    c.px(5, 17, gold.line)
+    c.outline()
+    out.paste(c.image(), (cw * 2, 0))
+    return out
 
 
 # ================================================================ Halas konyha
@@ -409,49 +413,11 @@ def konyha_toys():
 
 
 # ================================================================ Macskadiszkó
-# Fekete bársony flitterekkel, elöl-hátul neoncsővel; az oszlop
-# tükörmozaik, mint a diszkógömb, a talp hangfal.
+# A lapok olyanok, mint a villogó táncparkett: azokat a játék rajzolja
+# (scripts/disco_pad.gd), ezért itt nincs pads.png. Az oszlop tükörmozaik,
+# mint a diszkógömb, a talp hangfal.
 
-DISCO_VARIANTS = [
-    dict(neon=rgb('#ff4fa3'), glow=rgb('#ffb3da'), alt=rgb('#35d0ff')),
-    dict(neon=rgb('#35d0ff'), glow=rgb('#b8f0ff'), alt=rgb('#ffd23f')),
-    dict(neon=rgb('#3df28b'), glow=rgb('#c2ffd9'), alt=rgb('#ff4fa3')),
-]
 VELVET = Ramp(['#120a22', '#1e1238', '#2c1c4f', '#3d2a6a'], '#07040e')
-
-
-def disco_front(w, v):
-    c = Canvas(w, PAD_H)
-    c.fill(c.rect(0, 0, w, PAD_H), VELVET.line)
-    c.fill(c.rect(1, 1, w - 1, 2), v['glow'])          # felső neoncső
-    c.fill(c.rect(1, 2, w - 1, 3), v['neon'])
-    c.fill(c.rect(1, 3, w - 1, 9), VELVET[2])
-    c.fill(c.rect(1, 3, w - 1, 4), VELVET[3])
-    c.fill(c.rect(1, 8, w - 1, 9), VELVET[1])
-    rnd = random.Random(w * 3 + v['neon'][0])
-    for x in range(2, w - 2):                         # flitterek
-        for y in range(4, 8):
-            r = rnd.random()
-            if r < 0.05:
-                c.px(x, y, (255, 255, 255, 255))
-            elif r < 0.11:
-                c.px(x, y, v['neon'])
-            elif r < 0.15:
-                c.px(x, y, v['alt'])
-    c.fill(c.rect(1, 9, w - 1, 10), v['alt'])          # alsó neoncsík
-    for x in range(3, w - 3, 6):                       # LED-pontok
-        c.px(x, 9, (255, 255, 255, 255))
-    c.fill(c.rect(1, 10, w - 1, 11), VELVET[0])
-    round_corners(c, VELVET.line)
-    return c
-
-
-def disco_mid(w, v, kind, back):
-    top = VELVET[3] if kind == 0 else VELVET[2]
-    s = mid_slice(w, top, VELVET[0], VELVET.line, back, speck=(v['neon'], 0.07), seed=kind)
-    if back:
-        s.fill(s.rect(1, 0, w - 1, 1), v['neon'])       # a hátsó él is világít
-    return s
 
 
 def disco_post_body():
@@ -1049,14 +1015,16 @@ def cloud_toys():
 
 # ---------------------------------------------------------------- összesítés
 
+# pads: (front, mid, változatok) vagy None, ha a lapokat a játék rajzolja;
+# top: az oszlopfej elhagyható.
 THEMES = {
-    'nagyi': (nagyi_front, nagyi_mid, NAGYI_VARIANTS, nagyi_post_body, nagyi_post_top, nagyi_post_base, nagyi_toys),
-    'konyha': (konyha_front, konyha_mid, KONYHA_VARIANTS, konyha_post_body, konyha_post_top, konyha_post_base, konyha_toys),
-    'disco': (disco_front, disco_mid, DISCO_VARIANTS, disco_post_body, disco_post_top, disco_post_base, disco_toys),
-    'galeria': (galeria_front, galeria_mid, GALERIA_VARIANTS, galeria_post_body, galeria_post_top, galeria_post_base, galeria_toys),
-    'rendelo': (rendelo_front, rendelo_mid, RENDELO_VARIANTS, rendelo_post_body, rendelo_post_top, rendelo_post_base, rendelo_toys),
-    'teto': (roof_front, roof_mid, ROOF_VARIANTS, roof_post_body, roof_post_top, roof_post_base, roof_toys),
-    'felho': (cloud_front, cloud_mid, CLOUD_VARIANTS, cloud_post_body, cloud_post_top, cloud_post_base, cloud_toys),
+    'nagyi': dict(pads=(nagyi_front, nagyi_mid, FABRICS), body=nagyi_post_body, base=nagyi_post_base, toys=nagyi_toys),
+    'konyha': dict(pads=(konyha_front, konyha_mid, KONYHA_VARIANTS), body=konyha_post_body, top=konyha_post_top, base=konyha_post_base, toys=konyha_toys),
+    'disco': dict(pads=None, body=disco_post_body, top=disco_post_top, base=disco_post_base, toys=disco_toys),
+    'galeria': dict(pads=(galeria_front, galeria_mid, GALERIA_VARIANTS), body=galeria_post_body, top=galeria_post_top, base=galeria_post_base, toys=galeria_toys),
+    'rendelo': dict(pads=(rendelo_front, rendelo_mid, RENDELO_VARIANTS), body=rendelo_post_body, top=rendelo_post_top, base=rendelo_post_base, toys=rendelo_toys),
+    'teto': dict(pads=(roof_front, roof_mid, ROOF_VARIANTS), body=roof_post_body, top=roof_post_top, base=roof_post_base, toys=roof_toys),
+    'felho': dict(pads=(cloud_front, cloud_mid, CLOUD_VARIANTS), body=cloud_post_body, top=cloud_post_top, base=cloud_post_base, toys=cloud_toys),
 }
 
 
@@ -1067,12 +1035,15 @@ def as_image(x):
 def build_all():
     """{téma-id: {fájlnév: kép}}"""
     out = {}
-    for tid, (front, mid, variants, body, top, base, toys) in THEMES.items():
-        out[tid] = {
-            'pads.png': pads_atlas(front, mid, variants),
-            'post_body.png': as_image(body()),
-            'post_top.png': as_image(top()),
-            'post_base.png': as_image(base()),
-            'toys.png': as_image(toys()),
+    for tid, t in THEMES.items():
+        files = {
+            'post_body.png': as_image(t['body']()),
+            'post_base.png': as_image(t['base']()),
+            'toys.png': as_image(t['toys']()),
         }
+        if t.get('pads'):
+            files['pads.png'] = pads_atlas(*t['pads'])
+        if t.get('top'):
+            files['post_top.png'] = as_image(t['top']())
+        out[tid] = files
     return out
