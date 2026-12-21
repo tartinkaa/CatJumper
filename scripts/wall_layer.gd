@@ -14,6 +14,11 @@ const S_DECOR := 0.80                # a fali díszek kiállnak a falból
 const CHUNK_ART := Vector2(96, 128)
 const ROWS_PER_FLOOR := 3
 const SLAB := 36.0                   # a födém vastagsága (floor_slice.gd)
+## Két egyforma háttértárgy (pl. két hűtő, két fotel, két ugyanolyan kép)
+## legalább ennyi képernyőpixelre legyen egymástól (a tömbök közepe között
+## mérve). Egy faltömb 192 px széles és 256 px magas, a képernyő 720 px széles.
+## 0 = nincs korlát. Nagyobb szám = ritkábban ismétlődő, de üresebb fal.
+const MIN_SAME_DISTANCE := 400.0
 const SIGN_Y := 0.1                  # az emelettábla magassága a tömbben (fent, hogy a bútorok elférjenek alatta)
 
 var depth: Node
@@ -22,6 +27,7 @@ var _chunk: Vector2                  # tömbméret a réteg egységeiben
 var _u := 1.0                        # egy rajzpixel a fal rétegének egységeiben
 var _chunks := {}
 var _textures := {}
+var _picks := {}                     # a tömbök végleges tárgyai (gyorsítótár)
 
 
 func build() -> void:
@@ -149,6 +155,56 @@ func _fits(item: Dictionary, cx: int, cy: int) -> bool:
 	return true
 
 
+## A tömb tárgya, ha elfér (lásd _fits), különben {}. Ha a bútor nem fér el
+## (pl. magas hűtő ablak alatt), a téma másik bútorával próbálkozik.
+func _pick(cx: int, cy: int) -> Dictionary:
+	var key := Vector2i(cx, cy)
+	if _picks.has(key):
+		return _picks[key]
+	var item := {}
+	if not _is_window(cx, cy):
+		item = _plan(cx, cy)
+		if not item.is_empty() and item["kind"] == "furn" and not _fits(item, cx, cy):
+			item = _plan(cx, cy, 1)
+		if not item.is_empty() and not _fits(item, cx, cy):
+			item = {}
+	if _picks.size() > 20000:
+		_picks.clear()
+	_picks[key] = item
+	return item
+
+
+## A MIN_SAME_DISTANCE-nél közelebbi "korábbi" tömbök: balrább lévők, vagy
+## ugyanabban az oszlopban lejjebb lévők.
+func _earlier_near(cx: int, cy: int) -> Array:
+	var out: Array = []
+	var step: Vector2 = CHUNK_ART * depth.PX                         # egy tömb képernyőpixelben
+	var nx := ceili(MIN_SAME_DISTANCE / step.x)
+	var ny := ceili(MIN_SAME_DISTANCE / step.y)
+	for dx in range(-nx, 1):
+		for dy in range(-ny, ny + 1):
+			if dx == 0 and dy >= 0:
+				continue
+			if cy + dy < 0 or Vector2(dx * step.x, dy * step.y).length() >= MIN_SAME_DISTANCE:
+				continue
+			out.append(Vector2i(cx + dx, cy + dy))
+	return out
+
+
+## Igaz, ha egy korábbi (balrább, vagy ugyanabban az oszlopban lejjebb lévő)
+## tömb ugyanezt a tárgyat választja MIN_SAME_DISTANCE-nél közelebb.
+## Ilyenkor ez a tömb üresen marad. Mivel mindig csak a korábbi tömböt
+## tartjuk meg, két egyforma tárgy sosem lesz egymáshoz túl közel.
+func _too_close_to_same(cx: int, cy: int, item: Dictionary) -> bool:
+	if MIN_SAME_DISTANCE <= 0.0:
+		return false
+	for other in _earlier_near(cx, cy):
+		var o := _pick(other.x, other.y)
+		if not o.is_empty() and o["tex"] == item["tex"]:
+			return true
+	return false
+
+
 func _make_chunk(cx: int, cy: int) -> Array:
 	var nodes: Array = []
 	var origin := Vector2(cx * _chunk.x, -(cy + 1) * _chunk.y)       # bal felső sarok
@@ -181,11 +237,8 @@ func _make_chunk(cx: int, cy: int) -> Array:
 	if is_window:
 		return nodes
 
-	var item := _plan(cx, cy)
-	if not item.is_empty() and item["kind"] == "furn" and not _fits(item, cx, cy):
-		# ha a bútor nem fér el (pl. magas hűtő ablak alatt), a téma másik bútorával próbálkozunk
-		item = _plan(cx, cy, 1)
-	if item.is_empty() or not _fits(item, cx, cy):
+	var item := _pick(cx, cy)
+	if item.is_empty() or _too_close_to_same(cx, cy, item):
 		return nodes
 	var tex: Texture2D = item["tex"]
 	var pos: Vector2 = item["pos"]

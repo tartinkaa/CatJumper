@@ -59,13 +59,41 @@ static func theme(floor_index: int) -> Dictionary:
 	return THEMES[posmod(floor_index, THEMES.size())]
 
 
-## Játékmenet-esélyek emeletenként (feljebb lassan nehezedik).
+## Játékmenet-esélyek emeletenként.
+## Ellenségek emeletenként (a játékos kérése, 2026-12-15):
+##   földszint (0): egyáltalán nincs ellenség
+##   1. emelet: csak robotporszívó
+##   2. emelet: csak kutya
+##   3. emelet: kutya és porszívó, de kevés
+##   4. emelettől: kutya és porszívó, több (feljebb lassan még több)
 static func rules(floor_index: int) -> Dictionary:
-	var f := float(maxi(0, floor_index))
+	var f := maxi(0, floor_index)
+	var on_platform := 0.0   # ellenség esélye egy hosszú lapon
+	var on_floor := 0.0      # ellenség esélye a padló egy szakaszán
+	var dog_share := 0.0     # az ellenségek ekkora része kutya
+	match f:
+		0:
+			pass
+		1:
+			on_platform = 0.20
+			on_floor = 0.28
+			dog_share = 0.0
+		2:
+			on_platform = 0.20
+			on_floor = 0.28
+			dog_share = 1.0
+		3:
+			on_platform = 0.12
+			on_floor = 0.16
+			dog_share = 0.5
+		_:
+			on_platform = minf(0.28 + 0.02 * (f - 4), 0.45)
+			on_floor = minf(0.38 + 0.02 * (f - 4), 0.55)
+			dog_share = 0.5
 	return {
-		"enemy_on_platform": minf(0.20 + 0.02 * f, 0.42),   # kutya vagy porszívó egy hosszú lapon
-		"enemy_on_floor": minf(0.28 + 0.02 * f, 0.5),       # ugyanez a padló egy szakaszán
-		"dog_share": 0.45,                                  # az ellenségek ekkora része kutya
+		"enemy_on_platform": on_platform,
+		"enemy_on_floor": on_floor,
+		"dog_share": dog_share,
 		"treat_chance": 0.42,
 		"mouse_chance": 0.10,
 	}
