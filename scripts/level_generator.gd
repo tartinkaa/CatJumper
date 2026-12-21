@@ -20,10 +20,10 @@ const Zones := preload("res://scripts/zones.gd")
 const Pickup := preload("res://scripts/pickup.gd")
 const Enemy := preload("res://scripts/enemy.gd")
 
-const PADS := preload("res://assets/pads.png")
-const POST_BODY := preload("res://assets/post_body.png")
-const POST_BASE := preload("res://assets/post_base.png")
-const TOYS := preload("res://assets/toys.png")
+## Minden szintnek saját, a témájához illő kaparófa-készlete van
+## (assets/posts/<téma-id>/, lásd tools/art/posts.py): lapok, oszlop,
+## oszlopfej, talp és lógó játékok. Az elrendezésük minden témában azonos.
+const SKIN_FILES := ["pads", "post_body", "post_top", "post_base", "toys"]
 
 const SECTION_W := 960.0
 const SECTION_MARGIN := 30.0
@@ -48,6 +48,7 @@ var seed_value := 0
 var depth: Node
 var _sections := {}       # Vector2i(szakasz, emelet) -> Array[Node]
 var _collected := {}      # felvett jutifalik kulcsai
+var _skins := {}          # téma-id -> {"pads": Texture2D, ...}
 
 
 func _rng(section: int, story: int, salt := 0) -> RandomNumberGenerator:
@@ -72,6 +73,17 @@ func update_around(center: Vector2, view: Vector2) -> void:
 				if is_instance_valid(n):
 					n.queue_free()
 			_sections.erase(k)
+
+
+## A szint kaparófa-készlete (a textúrák témánként egyszer töltődnek be).
+func skin(story: int) -> Dictionary:
+	var id: String = Zones.zone_theme(story)["id"]
+	if not _skins.has(id):
+		var d := {}
+		for f in SKIN_FILES:
+			d[f] = load("res://assets/posts/%s/%s.png" % [id, f])
+		_skins[id] = d
+	return _skins[id]
 
 
 # ---------------------------------------------------------------- tervezés
@@ -205,7 +217,7 @@ func _build_section(section: int, story: int) -> Array:
 
 	for i in pads.size():
 		var p: Dictionary = pads[i]
-		_add_platform(nodes, p, plan_posts(pads, i, base_y), rng.randi_range(0, PAD_COLORS - 1), rng.randi_range(0, 2))
+		_add_platform(nodes, p, plan_posts(pads, i, base_y), skin(story), rng.randi_range(0, PAD_COLORS - 1), rng.randi_range(0, 2))
 		var safe: bool = story == 0 and absf(p["x"]) < SPAWN_SAFE_X and p["row"] <= 2
 		var roll := rng.randf()
 		if not safe and p["w"] >= 260.0 and roll < float(rules["enemy_on_platform"]):
@@ -242,7 +254,7 @@ func _build_section(section: int, story: int) -> Array:
 	return nodes
 
 
-func _add_platform(nodes: Array, p: Dictionary, posts: Array, color: int, toy: int) -> void:
+func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, color: int, toy: int) -> void:
 	var x: float = p["x"]
 	var y: float = p["y"]
 	var w: float = p["w"]
@@ -265,19 +277,22 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, color: int, toy: i
 	depth.world.add_child(body)
 	nodes.append(body)
 
-	# Oszlopok: a lap aljától a tartó lap tetejéig vagy a padlóig.
+	# Oszlopok: a lap aljától a tartó lap tetejéig vagy a padlóig; tetején
+	# a téma oszlopfeje, alján a talpa.
 	var u: float = px_size / POST_S
+	var post_body: Texture2D = sk["post_body"]
+	var post_base: Texture2D = sk["post_base"]
 	for post in posts:
 		var top: float = y + (PAD_H_ART - 2) * px_size
 		var length: float = float(post["bottom"]) - top
 		if length < 12.0:
 			continue
-		var art_len := maxi(4, roundi(length / u) - 4)
-		var body_sp: Sprite2D = depth.sprite(POST_BODY, POST_S, Vector2(post["x"], top), Rect2(0, 0, 18, art_len))
+		var art_len := maxi(4, roundi(length / u) - post_base.get_height() + 1)
+		var body_sp: Sprite2D = depth.sprite(post_body, POST_S, Vector2(post["x"], top), Rect2(0, 0, post_body.get_width(), art_len))
 		body_sp.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		nodes.append(body_sp)
-		var base_sp: Sprite2D = depth.sprite(POST_BASE, POST_S, Vector2(post["x"], float(post["bottom"])), Rect2(), Vector2(0.5, 1.0))
-		nodes.append(base_sp)
+		nodes.append(depth.sprite(sk["post_top"], POST_S, Vector2(post["x"], top)))
+		nodes.append(depth.sprite(post_base, POST_S, Vector2(post["x"], float(post["bottom"])), Rect2(), Vector2(0.5, 1.0)))
 
 	# A lap szeletei hátulról előre; a leghátsó sötétebb, a legelső a részletes homloklap.
 	var row_y_px := (color * PAD_WIDTHS_ART.size() + wi) * PAD_H_ART
@@ -290,14 +305,14 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, color: int, toy: i
 		elif i == n - 1:
 			kind = 0
 		var region := Rect2(kind * PAD_CELL_W, row_y_px, w_art, PAD_H_ART)
-		var sp: Sprite2D = depth.sprite(PADS, s, Vector2(x, y), region)
+		var sp: Sprite2D = depth.sprite(sk["pads"], s, Vector2(x, y), region)
 		sp.z_index = -2
 		var shade := lerpf(0.78, 1.0, float(i) / (n - 1))
 		sp.modulate = Color(shade, shade, shade)
 		nodes.append(sp)
 
 	# Lógó játék a homloklapon.
-	var toy_sp: Sprite2D = depth.sprite(TOYS, 1.0, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size), Rect2(toy * 11, 0, 11, 22))
+	var toy_sp: Sprite2D = depth.sprite(sk["toys"], 1.0, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size), Rect2(toy * 11, 0, 11, 22))
 	toy_sp.z_index = -1
 	nodes.append(toy_sp)
 

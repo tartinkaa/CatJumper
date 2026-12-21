@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image
 from px import sheet
-import cat, critters, env, hud, themes, roof
+import cat, critters, env, hud, themes, roof, posts
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'assets'))
 os.makedirs(OUT, exist_ok=True)
@@ -28,10 +28,6 @@ save(sheet(critters.dog_frames()), 'dog.png')
 save(sheet(critters.vacuum_frames()), 'vacuum.png')
 save(sheet(critters.mouse_frames()), 'mouse.png')
 save(sheet(critters.treat_frames()), 'treat.png')
-save(env.pads_atlas(), 'pads.png')
-save(env.post_body(), 'post_body.png')
-save(env.post_base(), 'post_base.png')
-save(env.toys(), 'toys.png')
 save(env.sign_plate(), 'sign.png')
 save(env.skyline_tile(), 'skyline.png')
 save(env.clouds(), 'clouds.png')
@@ -47,6 +43,13 @@ for tid, files in themes.build_all().items():
     for name, cv in files.items():
         cv.image().save(os.path.join(OUT, 'themes', tid, name))
     print(f'themes/{tid}: {len(files)} kép')
+
+# témához illő kaparófák szintenként: assets/posts/<id>/...
+for tid, files in posts.build_all().items():
+    os.makedirs(os.path.join(OUT, 'posts', tid), exist_ok=True)
+    for name, img in files.items():
+        img.save(os.path.join(OUT, 'posts', tid, name))
+    print(f'posts/{tid}: {len(files)} kép')
 
 # háztető és felhőszintek: assets/roof/...
 os.makedirs(os.path.join(OUT, 'roof'), exist_ok=True)
