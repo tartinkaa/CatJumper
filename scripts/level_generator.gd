@@ -209,7 +209,7 @@ func _build_section(section: int, story: int) -> Array:
 		var safe: bool = story == 0 and absf(p["x"]) < SPAWN_SAFE_X and p["row"] <= 2
 		var roll := rng.randf()
 		if not safe and p["w"] >= 260.0 and roll < float(rules["enemy_on_platform"]):
-			var kind := "dog" if rng.randf() < float(rules["dog_share"]) else "vacuum"
+			var kind := _enemy_kind(rules, rng)
 			nodes.append(_add_enemy(kind, p["x"], p["y"], p["x"] - p["w"] * 0.5 + 40.0, p["x"] + p["w"] * 0.5 - 40.0))
 		elif rng.randf() < float(rules["mouse_chance"]):
 			_add_pickup(nodes, "mouse", Vector2(p["x"] + rng.randf_range(-0.25, 0.25) * p["w"], p["y"]), "%d:%d:%d" % [section, story, i])
@@ -225,7 +225,7 @@ func _build_section(section: int, story: int) -> Array:
 		var safe2 := story == 0 and absf(sx) < SPAWN_SAFE_X + 200.0
 		var roll2 := rng.randf()
 		if not safe2 and roll2 < float(rules["enemy_on_floor"]):
-			var kind2 := "dog" if rng.randf() < float(rules["dog_share"]) else "vacuum"
+			var kind2 := _enemy_kind(rules, rng)
 			nodes.append(_add_enemy(kind2, sx, base_y, sx - 200.0, sx + 200.0))
 		elif roll2 > 0.7:
 			_add_pickup(nodes, "treat", Vector2(sx + rng.randf_range(-150.0, 150.0), base_y - 32.0), "%d:%d:f%d" % [section, story, slot])
@@ -300,6 +300,11 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, color: int, toy: i
 	var toy_sp: Sprite2D = depth.sprite(TOYS, 1.0, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size), Rect2(toy * 11, 0, 11, 22))
 	toy_sp.z_index = -1
 	nodes.append(toy_sp)
+
+
+## A szint szabályai szerint: kutya (a múzeumban tolvaj cica) vagy porszívó.
+func _enemy_kind(rules: Dictionary, rng: RandomNumberGenerator) -> String:
+	return String(rules["dog_kind"]) if rng.randf() < float(rules["dog_share"]) else "vacuum"
 
 
 func _add_enemy(kind: String, x: float, y: float, lx: float, rx: float) -> Node:

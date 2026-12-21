@@ -26,6 +26,7 @@ def save(img, name):
 save(sheet(cat.frames(), cols=8), 'cat.png')
 save(sheet(critters.dog_frames()), 'dog.png')
 save(sheet(critters.vacuum_frames()), 'vacuum.png')
+save(sheet(critters.thief_frames()), 'thief.png')
 save(sheet(critters.mouse_frames()), 'mouse.png')
 save(sheet(critters.treat_frames()), 'treat.png')
 save(env.pads_atlas(), 'pads.png')
