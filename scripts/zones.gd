@@ -98,18 +98,26 @@ static func theme(floor_index: int) -> Dictionary:
 	return THEMES[posmod(floor_index, THEMES.size())]
 
 
+## Melyik témában járhat robotporszívó: csak ahol tényleg takarítanak vele
+## (lakás, konyha, múzeum). A diszkóban, a rendelőben, a háztetőn és a
+## felhőkben nincs porszívó, a helyét kutya veszi át.
+const VACUUM_THEMES := ["nagyi", "konyha", "galeria"]
+
+
 ## Játékmenet-esélyek emeletenként.
-## Ellenségek emeletenként (a játékos kérése, 2026-12-15):
+## Ellenségek emeletenként (a játékos kérése, 2026-12-15 és 2026-12-21):
 ##   földszint (0): egyáltalán nincs ellenség
 ##   1. emelet: csak robotporszívó
 ##   2. emelet: csak kutya
-##   3. emelet: kutya és porszívó, de kevés
-##   4. emelettől: kutya és porszívó, több (feljebb lassan még több)
+##   3. emelettől: kutya és porszívó fele-fele, a 3. emeleten kevés, feljebb több
+##   a múzeumban (Cicagaléria) kutya helyett maszkos tolvaj cica jár
+##   porszívó csak a VACUUM_THEMES szobákban, máshol a helyén is kutya
+##   a háztetőn és fölötte ezen felül galambok (lásd level_generator.gd)
 static func rules(floor_index: int) -> Dictionary:
 	var f := maxi(0, floor_index)
 	var on_platform := 0.0   # ellenség esélye egy hosszú lapon
 	var on_floor := 0.0      # ellenség esélye a padló egy szakaszán
-	var dog_share := 0.0     # az ellenségek ekkora része kutya
+	var dog_share := 0.0     # az ellenségek ekkora része kutya, a többi porszívó
 	match f:
 		0:
 			pass
@@ -129,10 +137,15 @@ static func rules(floor_index: int) -> Dictionary:
 			on_platform = minf(0.28 + 0.02 * (f - 4), 0.45)
 			on_floor = minf(0.38 + 0.02 * (f - 4), 0.55)
 			dog_share = 0.5
+	var theme_id: String = zone_theme(f)["id"]
+	if not VACUUM_THEMES.has(theme_id):
+		dog_share = 1.0
+	var dog_kind := "thief" if theme_id == "galeria" else "dog"
 	return {
 		"enemy_on_platform": on_platform,
 		"enemy_on_floor": on_floor,
 		"dog_share": dog_share,
+		"dog_kind": dog_kind,
 		"treat_chance": 0.42,
 		"mouse_chance": 0.10,
 	}

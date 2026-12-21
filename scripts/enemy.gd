@@ -1,6 +1,7 @@
 ## Ellenség, amely egy platformon vagy a padlón járőrözik.
 ## Típusok: kutya (2 szívet sebez), robotporszívó (1 szívet sebez),
-## galamb (1 szívet sebez, a háztetőn és fölötte repked).
+## galamb (1 szívet sebez, a háztetőn és fölötte repked),
+## tolvaj cica (1 szívet sebez, a múzeumban lopakodik egy festménnyel).
 ## Új ellenség: egy új bejegyzés a TYPES táblába és egy sprite-lap.
 extends Area2D
 
@@ -16,6 +17,13 @@ const TYPES := {
 		"frame_size": Vector2(44, 18), "feet_row": 17,
 		"speed_min": 120.0, "speed_max": 160.0, "anim": 0.09,
 		"damage": 1, "box": Vector2(66, 22),
+	},
+	# maszkos tolvaj cica: két lábon lopakodik, hóna alatt egy ellopott festmény
+	"thief": {
+		"sheet": preload("res://assets/thief.png"), "hframes": 6,
+		"frame_size": Vector2(46, 50), "feet_row": 48,
+		"speed_min": 80.0, "speed_max": 115.0, "anim": 0.10,
+		"damage": 1, "box": Vector2(44, 62),
 	},
 	# galamb: a háztető és a felhők ellensége; a levegőben repül ide-oda, hullámozva
 	"pigeon": {

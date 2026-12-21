@@ -218,3 +218,130 @@ if __name__ == '__main__':
     out = Image.new('RGBA', (max(d.width, m.width), d.height + m.height + 2), (0, 0, 0, 0))
     out.paste(d, (0, 0)); out.paste(m, (0, d.height + 2))
     preview(out, 8).save('/tmp/critters_preview.png')
+
+
+# ---------------------------------------------------------------- tolvaj cica
+THIEF_FUR = Ramp(['#3c3f4c', '#5a5e6e', '#7d8294', '#a4a9ba'], '#1b1c24')
+THIEF_FUR_FAR = Ramp(['#2c2e39', '#3c3f4c', '#555a6a', '#6f7486'], '#16171e')
+THIEF_STRIPE = rgb('#2c2e39')
+SHIRT_W = Ramp(['#9aa0ac', '#cfd3db', '#eef0f4', '#ffffff'], '#2a2b33')
+SHIRT_B = Ramp(['#111218', '#1c1d26', '#2a2c38', '#3b3e4e'], '#0b0b10')
+MASK = Ramp(['#0e0e14', '#16161f', '#22222e', '#34344a'], '#07070a')
+FRAME_GOLD = Ramp(['#8a5a14', '#c08a24', '#e8b83c', '#ffe27a'], '#4a2e08')
+CANVAS_SKY = rgb('#5f8fd0')
+CANVAS_HILL = rgb('#4f9a4a')
+CANVAS_SUN = rgb('#ffd34d')
+CAT_PINK = rgb('#f29aa8')
+CAT_EYE = rgb('#ffe066')
+
+
+def thief_frame(phase):
+    """Maszkos tolvaj cica: két lábon lopakodik, csíkos pólóban, hóna alatt egy bekeretezett festmény."""
+    W, H, g = 46, 50, 48
+    c = Canvas(W, H)
+    bob = -1 if math.sin(2 * phase + 0.6) > 0.3 else 0
+    bx, by = 21.0, 31.0 + bob          # a törzs közepe
+
+    # farok: hátul, lopakodó ívben felfelé
+    sw = math.sin(phase) * 1.2
+    tail = [(13.0, by + 6), (8.0, by + 4), (5.0 + sw * 0.4, by - 1), (5.0 + sw, by - 7), (7.5 + sw * 1.4, by - 11)]
+    tm = c.curve(tail, 2.2, 1.7)
+    c.tube(tm, tail[0][0], tail[0][1], tail[-1][0], tail[-1][1], 2.1, THIEF_FUR)
+    for k in (1, 3):
+        x, y = tail[k]
+        c.fill(c.ellipse(x, y, 2.4, 0.8) & tm, THIEF_STRIPE)
+
+    # lábak: hosszú lopakodó lépések, a túloldali sötétebb
+    def step(ph):
+        return 5.2 * math.cos(ph), max(0.0, -math.sin(ph)) * 3.4
+
+    def hind(hip, paw, far):
+        ramp = THIEF_FUR_FAR if far else THIEF_FUR
+        hx, hy = hip
+        px_, py_ = paw
+        kx, ky = (hx + px_) / 2 + 2.0, (hy + py_) / 2
+        m = c.capsule(hx, hy, kx, ky, 2.9, 2.4) | c.capsule(kx, ky, px_, py_ - 1.5, 2.4, 2.0)
+        c.tube(m, hx, hy, px_, py_ - 1.2, 2.6, ramp)
+        pm = c.ellipse(px_ + 1.2, py_ - 1.1, 3.4, 1.7)
+        c.ball(pm, px_ + 1.2, py_ - 1.1, 3.4, 1.7, ramp, thr=(0.25, 0.45, 0.9))
+
+    dx, lf = step(phase + math.pi)
+    hind((bx - 2.5, by + 8), (bx - 2.5 + dx, g - lf), True)
+
+    # túloldali kar: a festmény hátsó szélét fogja
+    c.tube(c.capsule(bx + 2, by - 4, bx + 9, by + 2, 2.0, 1.8), bx + 2, by - 4, bx + 9, by + 2, 2.0, THIEF_FUR_FAR)
+
+    # törzs: csíkos póló
+    torso = c.ellipse(bx, by, 7.6, 9.8, -0.18)
+    c.ball(torso, bx, by, 7.6, 9.8, SHIRT_W, ang=-0.18)
+    for sy in (-6.0, -2.0, 2.0, 6.0):
+        band = c.ellipse(bx, by + sy, 9.0, 1.1, -0.05) & torso
+        c.ball(band, bx, by, 7.6, 9.8, SHIRT_B, ang=-0.18)
+    hip = c.ellipse(bx - 0.5, by + 7.5, 6.5, 3.6) & ~torso
+    c.ball(hip, bx - 0.5, by + 7.5, 6.5, 3.6, THIEF_FUR)
+
+    dx, lf = step(phase)
+    hind((bx + 1.5, by + 8), (bx + 2.0 + dx, g - lf), False)
+
+    # fej
+    hx, hy = 25.5, 14.5 + bob * 0.5
+    hy = round(hy * 2) / 2
+    dy = hy - 14.5
+    for (ax, ay), (bx_, by_), (tx_, ty_) in (((18.0, 12.0), (23.5, 7.5), (18.5, 2.5)), ((27.0, 7.0), (33.0, 11.0), (32.5, 2.0))):
+        ear = c.poly([(ax, ay + dy), (bx_, by_ + dy), (tx_, ty_ + dy)])
+        c.ball(ear, (ax + bx_) / 2, (ay + by_) / 2 + dy, 5.0, 7.0, THIEF_FUR, thr=(0.38, 0.6, 0.93))
+        inn = c.poly([(ax + 1.8, ay + dy - 0.6), (bx_ - 1.8, by_ + dy - 0.6), (tx_ + (0.7 if tx_ < 25 else -0.7), ty_ + dy + 2.5)])
+        c.fill(inn & ear, CAT_PINK)
+    head = c.ellipse(hx, hy, 8.6, 7.6)
+    c.ball(head, hx, hy, 8.6, 7.6, THIEF_FUR)
+    for sx in (-2.5, 0.5, 3.5):
+        c.fill(c.capsule(hx + sx, hy - 7.4, hx + sx + 0.3, hy - 5.0, 0.7, 0.45) & head, THIEF_STRIPE)
+    # világos pofa
+    muzzle = c.ellipse(hx + 3.5, hy + 4.0, 5.2, 3.2) & head
+    c.ball(muzzle, hx + 3.5, hy + 3.0, 6.0, 4.5, SHIRT_W, thr=(0.22, 0.42, 0.85))
+    # fekete betörőmaszk a szemek körül, hátul lobogó szalaggal
+    mask = c.capsule(hx - 6.5, hy - 1.5, hx + 7.5, hy - 1.5, 2.6) & head
+    c.ball(mask, hx + 1, hy - 1.5, 9.0, 3.2, MASK, thr=(0.35, 0.6, 0.95))
+    flap = math.sin(phase * 2) * 1.0
+    knot = c.capsule(hx - 8.5, hy - 1.5, hx - 12.5, hy - 3.0 + flap, 1.1, 0.8) | c.capsule(hx - 8.5, hy - 1.0, hx - 12.0, hy + 1.5 + flap, 1.0, 0.7)
+    c.fill(knot & ~head, MASK[1])
+    # ravasz, félig lehunyt szemek a maszk lyukaiban
+    for ex in (int(hx - 3), int(hx + 3)):
+        ey = int(hy - 2)
+        c.pxs([(ex, ey), (ex + 1, ey), (ex + 2, ey), (ex, ey + 1), (ex + 1, ey + 1), (ex + 2, ey + 1)], CAT_EYE)
+        c.px(ex + 2, ey, rgb('#16161f')); c.px(ex + 2, ey + 1, rgb('#16161f'))
+        c.pxs([(ex, ey - 1), (ex + 1, ey - 1), (ex + 2, ey - 1)], MASK[0])
+    # orr és vigyor
+    nx, ny = int(hx + 6), int(hy + 2)
+    c.pxs([(nx, ny), (nx + 1, ny)], CAT_PINK)
+    c.pxs([(nx - 3, ny + 2), (nx - 2, ny + 3), (nx - 1, ny + 3), (nx, ny + 3), (nx + 1, ny + 2)], rgb('#4a3a40'))
+
+    # a festmény a hóna alatt, kissé megdöntve
+    fx, fy = bx + 13.0, by + 1.0 + bob * 0.5
+    ang = 0.12
+    ca, sa = math.cos(ang), math.sin(ang)
+
+    def rot(x, y):
+        return fx + x * ca - y * sa, fy + x * sa + y * ca
+    wpx, hpx = 8.5, 7.0
+    outer = c.poly([rot(-wpx, -hpx), rot(wpx, -hpx), rot(wpx, hpx), rot(-wpx, hpx)])
+    inner = c.poly([rot(-wpx + 2, -hpx + 2), rot(wpx - 2, -hpx + 2), rot(wpx - 2, hpx - 2), rot(-wpx + 2, hpx - 2)])
+    c.ball(outer & ~inner, fx, fy, wpx + 3, hpx + 3, FRAME_GOLD, thr=(0.3, 0.5, 0.8))
+    c.fill(inner, CANVAS_SKY)
+    c.fill(inner & c.ellipse(fx - 2.0, fy + 6.0, 9.0, 4.5), CANVAS_HILL)
+    c.fill(inner & c.ellipse(fx + 3.0, fy - 1.5, 1.7, 1.7), CANVAS_SUN)
+    # innenső kar: átkarolja a keretet
+    arm = c.capsule(bx + 1.5, by - 3.5, bx + 9.0, by + 5.0, 2.2, 1.9)
+    c.tube(arm, bx + 1.5, by - 3.5, bx + 9.0, by + 5.0, 2.1, THIEF_FUR)
+    pm = c.ellipse(bx + 10.0, by + 5.0, 2.4, 2.1)
+    c.ball(pm, bx + 10.0, by + 5.0, 2.4, 2.1, THIEF_FUR, thr=(0.25, 0.45, 0.9))
+    c.outline()
+    # bajusz
+    wy = int(hy + 3)
+    c.pxs([(int(hx + 9), wy), (int(hx + 10), wy - 1), (int(hx + 11), wy - 1)], rgb('#e8e8f0'))
+    c.pxs([(int(hx + 9), wy + 2), (int(hx + 10), wy + 3), (int(hx + 11), wy + 3)], rgb('#e8e8f0'))
+    return c
+
+
+def thief_frames():
+    return [thief_frame(i / 6.0 * 2 * math.pi) for i in range(6)]
