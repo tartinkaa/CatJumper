@@ -9,7 +9,7 @@ A játék a scripts/zones.gd THEMES listája alapján tölti be őket.
 import math
 import random
 import numpy as np
-from px import Canvas, Ramp, rgb
+from px import Canvas, Ramp, rgb, scaled
 import env
 from env import WOOD, FRAME, rgb_mix
 
@@ -233,13 +233,13 @@ def armchair():
     rnd = random.Random(7)
     for _ in range(16):
         x, y = rnd.randint(13, 36), rnd.randint(8, 26)
-        if back[y, x]:
+        if c.at(back, x, y):
             c.px(x, y, RED[2]); c.px(x + 1, y, RED[1]); c.px(x, y + 1, GREEN[2])
     # horgolt terítő a háttámlán
     lace = c.poly([(16, 3), (34, 3), (25, 15)]) & back
     c.fill(lace, rgb('#fbf7ee'))
     for (x, y) in ((22, 6), (27, 6), (25, 9), (24, 12), (19, 5), (30, 5)):
-        if lace[y, x]:
+        if c.at(lace, x, y):
             c.px(x, y, fab[2])
     # ülés és karfák
     c.fill(c.rect(11, 27, 39, 31), fab[3])
@@ -513,7 +513,7 @@ def stove():
     c.outline()
     # gőz
     for (x, y) in ((20, 6), (21, 5), (21, 4), (20, 3), (20, 2), (13, 3), (14, 2), (14, 1), (34, 4), (35, 3), (35, 2)):
-        c.a[y, x] = (255, 255, 255, 150)
+        c.px(x, y, (255, 255, 255, 150))
     return c
 
 
@@ -624,7 +624,7 @@ def disco_ball():
     cols = [rgb('#ffffff'), rgb('#7fe7ff'), rgb('#ff8fdc'), rgb('#fff09a'), rgb('#b7a4e6')]
     for y in range(cy - r, cy + r + 1):
         for x in range(cx - r, cx + r + 1):
-            if 0 <= y < c.h and 0 <= x < c.w and ball[y, x]:
+            if 0 <= y < c.h and 0 <= x < c.w and c.at(ball, x, y):
                 if x % 3 == 0 or y % 3 == 1:
                     c.px(x, y, STEEL[0])
                 elif rnd.random() < 0.16:
@@ -1058,7 +1058,7 @@ def carrier():
     c.fill(c.rect(3, 9, 43, 11), BLUE[3]); c.fill(c.rect(3, 31, 43, 35), BLUE[1])
     c.fill(c.rect(3, 20, 43, 21), BLUE[1])
     for (x, y) in ((3, 9), (42, 9), (3, 34), (42, 34)):
-        c.a[y, x] = (0, 0, 0, 0)
+        c.px(x, y, (0, 0, 0, 0))
     # fogantyú
     c.fill(c.rect(15, 3, 31, 6), BLACK[2]); c.fill(c.rect(15, 5, 18, 9), BLACK[2]); c.fill(c.rect(28, 5, 31, 9), BLACK[2])
     c.fill(c.rect(15, 3, 31, 4), BLACK[3])
@@ -1081,35 +1081,37 @@ def carrier():
 # ================================================================ összeállítás
 
 def nagyi():
-    return {'wall': env.wallpaper_tile(), 'baseboard': env.baseboard_tile(), 'window': env.window_block(),
-            'pic': [env.picture(0), env.picture(1), env.picture(2)],
-            'decor': [env.shelf(), cuckoo_clock()], 'furn': [env.radiator(), armchair()]}
+    return {'wall': lambda: env.wallpaper_tile(), 'baseboard': lambda: env.baseboard_tile(), 'window': lambda: env.window_block(),
+            'pic': [lambda: env.picture(0), lambda: env.picture(1), lambda: env.picture(2)],
+            'decor': [lambda: env.shelf(), lambda: cuckoo_clock()], 'furn': [lambda: env.radiator(), lambda: armchair()]}
 
 
 def konyha():
-    return {'wall': konyha_wall(), 'baseboard': baseboard(Ramp(['#234a8a', '#3672c4', '#4f86d0', '#7fb0ea'], '#152a52')),
-            'window': konyha_window(),
-            'pic': [pic_tuna_cans(), pic_still_life(), pic_menu_board()],
-            'decor': [jar_shelf(), utensil_rack()], 'furn': [fridge(), stove()]}
+    return {'wall': lambda: konyha_wall(), 'baseboard': lambda: baseboard(Ramp(['#234a8a', '#3672c4', '#4f86d0', '#7fb0ea'], '#152a52')),
+            'window': lambda: konyha_window(),
+            'pic': [lambda: pic_tuna_cans(), lambda: pic_still_life(), lambda: pic_menu_board()],
+            'decor': [lambda: jar_shelf(), lambda: utensil_rack()], 'furn': [lambda: fridge(), lambda: stove()]}
 
 
 def disco():
-    return {'wall': disco_wall(), 'baseboard': baseboard(BLACK, stripe='#ff4fa3'), 'window': disco_window(),
-            'pic': [pic_dj(), pic_gold_record(), neon_miau()],
-            'decor': [disco_ball(), neon_paw()], 'furn': [speaker(), dj_booth()]}
+    return {'wall': lambda: disco_wall(), 'baseboard': lambda: baseboard(BLACK, stripe='#ff4fa3'), 'window': lambda: disco_window(),
+            'pic': [lambda: pic_dj(), lambda: pic_gold_record(), lambda: neon_miau()],
+            'decor': [lambda: disco_ball(), lambda: neon_paw()], 'furn': [lambda: speaker(), lambda: dj_booth()]}
 
 
 def galeria():
-    return {'wall': galeria_wall(), 'baseboard': baseboard(WHITE), 'window': galeria_window(),
-            'pic': [pic_mona_cica(), pic_sikoly(), pic_gyongy()],
-            'decor': [security_camera(), no_scratch_sign()], 'furn': [bust(), velvet_rope()]}
+    return {'wall': lambda: galeria_wall(), 'baseboard': lambda: baseboard(WHITE), 'window': lambda: galeria_window(),
+            'pic': [lambda: pic_mona_cica(), lambda: pic_sikoly(), lambda: pic_gyongy()],
+            'decor': [lambda: security_camera(), lambda: no_scratch_sign()], 'furn': [lambda: bust(), lambda: velvet_rope()]}
 
 
 def rendelo():
-    return {'wall': rendelo_wall(), 'baseboard': baseboard(MINT), 'window': rendelo_window(),
-            'pic': [pic_eye_chart(), pic_cone(), pic_nine_lives()],
-            'decor': [first_aid(), treat_dispenser()], 'furn': [exam_table(), carrier()]}
+    return {'wall': lambda: rendelo_wall(), 'baseboard': lambda: baseboard(MINT), 'window': lambda: rendelo_window(),
+            'pic': [lambda: pic_eye_chart(), lambda: pic_cone(), lambda: pic_nine_lives()],
+            'decor': [lambda: first_aid(), lambda: treat_dispenser()], 'furn': [lambda: exam_table(), lambda: carrier()]}
 
+
+OBJECT_SCALE = 2   # a szobatárgyak felbontásszorzója (lásd px.scaled)
 
 THEMES = {'nagyi': nagyi, 'konyha': konyha, 'disco': disco, 'galeria': galeria, 'rendelo': rendelo}
 
@@ -1119,9 +1121,13 @@ def build_all():
     out = {}
     for tid, fn in THEMES.items():
         t = fn()
-        files = {'wall.png': t['wall'], 'baseboard.png': t['baseboard'], 'window.png': t['window']}
-        for key in ('pic', 'decor', 'furn'):
-            for i, cv in enumerate(t[key]):
-                files[f'{key}{i}.png'] = cv
+        files = {'wall.png': t['wall'](), 'baseboard.png': t['baseboard'](), 'window.png': t['window']()}
+        # a tárgyak (képek, fali díszek, bútorok) nagyobb felbontásban készülnek,
+        # hogy a szobához és a cicához képest életszerű méretűek legyenek;
+        # a fal, a lábazat és az ablak marad az eredeti méretben
+        with scaled(OBJECT_SCALE):
+            for key in ('pic', 'decor', 'furn'):
+                for i, make in enumerate(t[key]):
+                    files[f'{key}{i}.png'] = make()
         out[tid] = files
     return out
