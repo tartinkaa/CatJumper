@@ -8,6 +8,8 @@ extends Node2D
 const THICKNESS := 36.0              # a födém vastagsága (világ-px)
 const CLOUD := preload("res://assets/roof/cloud_floor.png")
 const CLOUD_SURFACE := 8.0           # a felhőkép ennyiedik sora a járószint (rajzpixel)
+## Moha és levelek színei a benőtt padlókon (a stílus "moss" értéke adja a sűrűséget).
+const MOSS_TONES := [Color("3f5a2a"), Color("587a36"), Color("779a48"), Color("4db55c"), Color("2f8f47")]
 
 var s := 1.0
 var index := 0
@@ -44,6 +46,8 @@ func _draw() -> void:
 	var seam: Color = style["seam"]
 	var kind: String = style["style"]
 	var sh := Color(shade, shade, shade)
+	var moss: float = style.get("moss", 0.0)
+	var cells := maxi(4, int(size / u))          # egy burkolatelem szélessége rajzpixelben
 	var x0 := _k0 * size
 	var wdt := (_k1 - _k0 + 1) * size
 	var half := THICKNESS * 0.5
@@ -69,6 +73,20 @@ func _draw() -> void:
 		draw_rect(Rect2(x0, THICKNESS - 2 * u, wdt, 2 * u), face.darkened(0.35))
 		for k in range(_k0, _k1 + 1):
 			draw_rect(Rect2(k * size, 4 * u, u, THICKNESS - 6 * u), face.darkened(0.18))
+		if moss > 0.0:
+			# a födém élére kiülő moha és a homloklapon lelógó indák
+			for k in range(_k0, _k1 + 1):
+				for j in 3:
+					var mh := absi(hash([k, j, 311]))
+					if float(mh % 1000) / 1000.0 >= moss:
+						continue
+					var mx := k * size + (mh / 1000 % cells) * u
+					var mc: Color = MOSS_TONES[mh / 7 % MOSS_TONES.size()]
+					draw_rect(Rect2(mx, 0, (3 + mh / 13 % 6) * u, 2 * u), mc)
+					if mh / 3 % 3 == 0:
+						var ln := (3 + mh / 29 % 8) * u
+						draw_rect(Rect2(mx + u, 2 * u, u, ln), mc.darkened(0.15))
+						draw_rect(Rect2(mx, 2 * u + ln, 3 * u, 2 * u), mc.lightened(0.1))
 		if ground:
 			draw_rect(Rect2(x0, THICKNESS, wdt, 900.0), Color("2a1a14"))
 		return
@@ -120,6 +138,15 @@ func _draw() -> void:
 		draw_rect(Rect2(x, 0, u, half), seam * sh)
 		if kind == "planks":
 			draw_rect(Rect2(x + u, 0, u, half), tone.lightened(0.10))
+		if moss > 0.0:
+			# mohafoltok és lehullott levelek a burkolaton
+			var mh := absi(hash([k, index, 77]))
+			if float(mh % 1000) / 1000.0 < moss:
+				var mc: Color = MOSS_TONES[mh / 7 % MOSS_TONES.size()] * sh
+				mc.a = 1.0
+				var mx := x + (mh / 1000 % maxi(1, cells - 8)) * u
+				draw_rect(Rect2(mx, (1 + mh / 11 % 3) * u, (3 + mh / 13 % 6) * u, 2 * u), mc)
+				draw_rect(Rect2(mx + u, (1 + mh / 11 % 3) * u, 2 * u, u), mc.lightened(0.18))
 
 	# alsó fél: az alsó szoba mennyezete
 	if not ground:

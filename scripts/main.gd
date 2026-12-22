@@ -9,6 +9,7 @@ const WallLayer := preload("res://scripts/wall_layer.gd")
 const FloorLayer := preload("res://scripts/floor_layer.gd")
 const SkyLayer := preload("res://scripts/sky_layer.gd")
 const RoofLayer := preload("res://scripts/roof_layer.gd")
+const BeanLayer := preload("res://scripts/bean_layer.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Zones := preload("res://scripts/zones.gd")
 
@@ -19,6 +20,7 @@ var world: Node2D
 var level: Node
 var wall: Node
 var floor_layer: Node
+var bean: Node
 var sky: Node
 var roof: Node
 var cat: CharacterBody2D
@@ -55,6 +57,12 @@ func _ready() -> void:
 	roof.seed_value = seed_value
 	add_child(roof)
 	roof.build()
+
+	bean = BeanLayer.new()
+	bean.depth = depth
+	bean.seed_value = seed_value
+	add_child(bean)
+	bean.build()
 
 	floor_layer = FloorLayer.new()
 	floor_layer.depth = depth
@@ -106,6 +114,7 @@ func _update_view() -> void:
 	sky.update_around(c, v)
 	wall.update_around(c, v)
 	roof.update_around(c, v)
+	bean.update_around(c, v)
 	floor_layer.update_around(c, v)
 	level.update_around(c, v)
 

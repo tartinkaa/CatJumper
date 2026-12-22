@@ -1,7 +1,9 @@
 ## Ellenség, amely egy platformon vagy a padlón járőrözik.
 ## Típusok: kutya (2 szívet sebez), robotporszívó (1 szívet sebez),
 ## galamb (1 szívet sebez, a háztetőn és fölötte repked),
-## tolvaj cica (1 szívet sebez, a múzeumban lopakodik egy festménnyel).
+## tolvaj cica (1 szívet sebez, a múzeumban lopakodik egy festménnyel),
+## kísérleti patkány (1 szívet sebez, gyors, a patkányneveldében),
+## laboráns (2 szívet sebez, a kísérleti laborban siet a lombikjával).
 ## Új ellenség: egy új bejegyzés a TYPES táblába és egy sprite-lap.
 extends Area2D
 
@@ -24,6 +26,20 @@ const TYPES := {
 		"frame_size": Vector2(46, 50), "feet_row": 48,
 		"speed_min": 80.0, "speed_max": 115.0, "anim": 0.10,
 		"damage": 1, "box": Vector2(44, 62),
+	},
+	# fehér laborpatkány: kicsi és nagyon gyors
+	"rat": {
+		"sheet": preload("res://assets/rat.png"), "hframes": 6,
+		"frame_size": Vector2(40, 24), "feet_row": 22,
+		"speed_min": 130.0, "speed_max": 175.0, "anim": 0.10,
+		"damage": 1, "box": Vector2(58, 26),
+	},
+	# laboráns: fehér köpenyben, védőszemüvegben, kezében bugyborékoló lombik
+	"labor": {
+		"sheet": preload("res://assets/labor.png"), "hframes": 6,
+		"frame_size": Vector2(44, 58), "feet_row": 56,
+		"speed_min": 70.0, "speed_max": 100.0, "anim": 0.10,
+		"damage": 2, "box": Vector2(44, 84),
 	},
 	# galamb: a háztető és a felhők ellensége; a levegőben repül ide-oda, hullámozva
 	"pigeon": {

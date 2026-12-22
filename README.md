@@ -11,13 +11,21 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
 - Ugrani és fordulni a levegőben is lehet, de az többe kerül.
 - **Energia:** magától lassan fogy, ugráskor többet, forduláskor kevesebbet. Energia nélkül a cica
   sétál tovább, de nem tud ugrani és fordulni. Jutifali: +14, egér: +30.
-- **9 élet:** a kutya 2 szívet, a robotporszívó 1 szívet sebez. Leesés nem büntet, csak lejjebb kerülsz.
+- **9 élet:** a kutya és a laboráns 2 szívet, a robotporszívó, a tolvaj cica, a patkány és a galamb
+  1 szívet sebez. Leesés nem büntet, csak lejjebb kerülsz.
 - **Pálya:** oldalra végtelen, felfelé végtelen, a kezdőszám (seed) minden játéknál új.
 - **Kaparófák:** hosszú lapok (220–440 px), az oszlopaik összefüggő macskabútort alkotnak: az alsók
   a padlón állnak, a magasabbak egy másik lapról indulnak.
 - **Emeletek:** minden emeletnek saját padlója van (alulról át lehet ugrani rajta, felülről megtart),
-  és minden emelet más szoba: Nagyi nappalija, Halas konyha, Macskadiszkó, Cicagaléria,
-  Állatorvosi rendelő, aztán elölről.
+  és minden emelet más szoba, egyik sem ismétlődik: Nagyi nappalija (földszint), Halas konyha,
+  Macskadiszkó, Cicagaléria, Állatorvosi rendelő, Cica-konditerem (5.), Cicaiskola (6.), Kísérleti
+  patkánynevelde (7., patkányokkal), Kísérleti labor (8., laboránsokkal), Romos játszóház (9.) és
+  Babbal benőtt lakás (10.); az utolsó kettőben nincs ellenség. A kaparófák minden szinten a szoba
+  témájához illenek (`assets/posts/<id>/`).
+- **Égig érő paszuly:** a 8. emeleti laborban félresikerült egy kísérlet: a szétrepedt tartályokból
+  vastag babszárak nőnek ki, áttörik a födémeket és a háztetőt, és a felhők fölé nyúlnak. A 9. és a
+  10. emeletet benőtték az indák, a felhők között pedig maga a paszuly a kaparófa (a lapok
+  bablevelek). Hol kezdődik és mennyire nő be egy szintet: `zones.gd` `BEAN_STORY`, `overgrowth()`.
 - **Háztető:** a 10. emelet fölött a háztető jön (cseréptető, kémények, antennák, víztartály,
   ruhaszárító, körben a szomszéd házak teteje). A tető fölött felhőszintek következnek, amíg nincsenek
   újabb zónák. Itt új ellenség repked: a galamb (1 szívet sebez). A tető helye: `zones.gd` `ROOF_STORY`.
@@ -47,6 +55,7 @@ látszanak, a képernyő közepe az enyészpont.
 | 0.75 | hátsó fal: tapéta vagy csempe, ablakok (átlátszó üveggel), képek, emelettáblák |
 | 0.78 | padlón álló bútorok |
 | 0.80 | fali polcok és díszek, mennyezetről lógó tükörgömb |
+| 0.86 | az égig érő paszuly szárai (a 8. emelettől fölfelé) |
 | 0.75 – 1.00 | az emeletek padlója 14 szeletben (felülről a burkolat, alulról a mennyezet látszik) |
 | 0.92 – 1.00 | a kaparófák lapjai 7 szeletben (látszik a tetejük, aljuk, oldaluk) |
 | 0.96 | a kaparófák oszlopai |
@@ -71,9 +80,13 @@ python3 tools/art/make_art.py
 |---|---|
 | `tools/art/px.py` | a pixelgrafika-eszköztár |
 | `tools/art/cat.py` | a cica 16 képkockája (járás, ugrás, esés; éber és fáradt) |
-| `tools/art/critters.py` | kutya, robotporszívó, egér, jutifali |
-| `tools/art/env.py` | kaparófák, a nagyi szobájának fala, ablaka, képei, város, felhők |
-| `tools/art/themes.py` | a szobatémák: falak, ablakok, képek, díszek, bútorok (`assets/themes/<id>/`) |
+| `tools/art/critters.py` | kutya, robotporszívó, tolvaj cica, egér, jutifali |
+| `tools/art/lab_critters.py` | a felső emeletek ellenségei: kísérleti patkány, laboráns |
+| `tools/art/env.py` | a nagyi szobájának fala és ablaka, város, felhők |
+| `tools/art/themes.py` | az első öt szoba: falak, ablakok, képek, díszek, bútorok (`assets/themes/<id>/`) |
+| `tools/art/themes_upper.py` | az 5–10. emelet szobái (konditerem, iskola, patkánynevelde, labor, játszóház, babos lakás) |
+| `tools/art/posts.py`, `posts_upper.py` | a témához illő kaparófák szintenként (`assets/posts/<id>/`) |
+| `tools/art/bean.py` | az égig érő paszuly: szár, levelek, hüvelyek, indák, a törött tartály (`assets/bean/`) |
 | `tools/art/hud.py` | szívek, panelek, ikonok |
 | `tools/art/roof.py` | a háztető: mellvéd, tetőtárgyak, szomszéd tetők, felhőpadló, galamb (`assets/roof/`) |
 
@@ -92,11 +105,13 @@ Betűtípus: Press Start 2P (OFL), lásd `fonts/README.md`.
 | `scripts/floor_layer.gd`, `floor_slice.gd` | az emeletek padlója (parketta, csempe, villogó táncparkett, cseréptető, felhő) |
 | `scripts/sky_layer.gd` | égbolt, távoli város, felhők |
 | `scripts/roof_layer.gd` | a háztető díszlete: mellvéd, szomszéd háztetők, tetőtárgyak, kéményfüst |
+| `scripts/bean_layer.gd` | az égig érő paszuly szárai a 8. emelettől a felhők fölé, levelekkel és hüvelyekkel |
 | `scripts/pickup.gd` | jutifali és egér |
-| `scripts/enemy.gd` | ellenségek táblázatból: kutya, robotporszívó, galamb |
+| `scripts/enemy.gd` | ellenségek táblázatból: kutya, robotporszívó, tolvaj cica, patkány, laboráns, galamb |
 | `scripts/hud.gd` | szívek, energiacsík, következő koppintás jelző |
 
 A játékérzet számai (ugrásmagasság, energiaárak, sűrűség) a `cat.gd` és `zones.gd` elején vannak.
 
-Új szobatéma: egy új bejegyzés a `zones.gd` `THEMES` listájába és a képei a `tools/art/themes.py`-ba.
+Új szobatéma: egy új bejegyzés a `zones.gd` `THEMES` listájába, a képei a `tools/art/themes.py`-ba
+(vagy a `themes_upper.py`-ba), a kaparófái a `tools/art/posts.py`-ba (vagy a `posts_upper.py`-ba).
 Új ellenség: egy új sor az `enemy.gd` `TYPES` táblájába és egy sprite-lap.

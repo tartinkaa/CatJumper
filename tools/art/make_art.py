@@ -11,6 +11,7 @@ sys.path.insert(0, HERE)
 from PIL import Image
 from px import sheet
 import cat, critters, env, hud, themes, roof, posts
+import themes_upper, posts_upper, lab_critters, bean
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'assets'))
 os.makedirs(OUT, exist_ok=True)
@@ -27,6 +28,8 @@ save(sheet(cat.frames(), cols=8), 'cat.png')
 save(sheet(critters.dog_frames()), 'dog.png')
 save(sheet(critters.vacuum_frames()), 'vacuum.png')
 save(sheet(critters.thief_frames()), 'thief.png')
+for name, frames in lab_critters.build_all().items():      # patkány, laboráns
+    save(sheet(frames), name)
 save(sheet(critters.mouse_frames()), 'mouse.png')
 save(sheet(critters.treat_frames()), 'treat.png')
 save(env.sign_plate(), 'sign.png')
@@ -38,7 +41,8 @@ save(hud.panels(), 'panels.png')
 save(hud.bar_fill(), 'bar_fill.png')
 save(hud.icons(), 'icons.png')
 
-# szobatémák: assets/themes/<id>/...
+# szobatémák: assets/themes/<id>/... (a felső emeletek szobái a themes_upper.py-ból)
+themes_upper.register()
 for tid, files in themes.build_all().items():
     os.makedirs(os.path.join(OUT, 'themes', tid), exist_ok=True)
     for name, cv in files.items():
@@ -46,11 +50,19 @@ for tid, files in themes.build_all().items():
     print(f'themes/{tid}: {len(files)} kép')
 
 # témához illő kaparófák szintenként: assets/posts/<id>/...
-for tid, files in posts.build_all().items():
+post_sets = posts.build_all()
+post_sets.update(posts_upper.build_all())
+for tid, files in post_sets.items():
     os.makedirs(os.path.join(OUT, 'posts', tid), exist_ok=True)
     for name, img in files.items():
         img.save(os.path.join(OUT, 'posts', tid, name))
     print(f'posts/{tid}: {len(files)} kép')
+
+# az égig érő paszuly (a 8. emelettől fölfelé): assets/bean/...
+os.makedirs(os.path.join(OUT, 'bean'), exist_ok=True)
+for name, img in bean.build_all().items():
+    (img if isinstance(img, Image.Image) else img.image()).save(os.path.join(OUT, 'bean', name))
+print('bean: kész')
 
 # háztető és felhőszintek: assets/roof/...
 os.makedirs(os.path.join(OUT, 'roof'), exist_ok=True)

@@ -18,7 +18,20 @@ import math
 import random
 import numpy as np
 from PIL import Image
-from px import Canvas, Ramp, rgb
+from px import Canvas, Ramp, RampScope, rgb
+
+# Az eredeti (Nagyi nappalija) kaparófa anyagai. Ezek a skálák korábban az
+# env.py-ban voltak, és más rajzok (pl. a háztető virágládája) körvonala is
+# rájuk épül, ezért a közös nyilvántartásban maradnak.
+FABRICS = [
+    Ramp(['#4d3a78', '#6b54a3', '#8f78c9', '#b7a4e6'], '#2a1d47'),   # levendula
+    Ramp(['#1f5e63', '#2f8a86', '#52b3a4', '#8fdcc4'], '#12383d'),   # türkiz
+    Ramp(['#8c3b4a', '#c25a63', '#e58a84', '#ffc0ad'], '#4f1d2a'),   # lazac
+]
+SISAL = Ramp(['#8a6230', '#b98d4c', '#dcb876', '#f3dca4'], '#4a3216')
+WOOD = Ramp(['#5a3a20', '#80552f', '#a87644', '#c99a63'], '#33200f')
+
+_scope = RampScope()   # a többi téma skálái ne hassanak más rajzok körvonalára
 
 PAD_WIDTHS = [110, 130, 150, 180, 220]
 PAD_H = 12
@@ -148,15 +161,6 @@ def ball_toy(string_len, cy, r, ramp):
 # ================================================================ Nagyi nappalija
 # Az eredeti, klasszikus kaparófa: plüss lapok mancs-emblémával, szizálkötéllel
 # tekert oszlop, fa talp, lógó labda, toll és csengő.
-
-FABRICS = [
-    Ramp(['#4d3a78', '#6b54a3', '#8f78c9', '#b7a4e6'], '#2a1d47'),   # levendula
-    Ramp(['#1f5e63', '#2f8a86', '#52b3a4', '#8fdcc4'], '#12383d'),   # türkiz
-    Ramp(['#8c3b4a', '#c25a63', '#e58a84', '#ffc0ad'], '#4f1d2a'),   # lazac
-]
-SISAL = Ramp(['#8a6230', '#b98d4c', '#dcb876', '#f3dca4'], '#4a3216')
-WOOD = Ramp(['#5a3a20', '#80552f', '#a87644', '#c99a63'], '#33200f')
-
 
 def nagyi_front(w, fab):
     c = Canvas(w, PAD_H)
@@ -688,8 +692,6 @@ def rendelo_post_body():
         c = gauze[i]
         if (x + y) % 4 == 0 and t > 2:                 # gézszövés
             c = dark(c, 0.95)
-        if 5 <= y <= 7 and 2 <= x < 14 and (y == 6 or x % 5):     # piros kereszt a ragtapaszon
-            pass
         return c
     c = post_canvas(w, h, 2, 14, col, gauze.line)
     # bézs ragtapasz csík piros kereszttel
@@ -896,123 +898,6 @@ def roof_toys():
     return toys_sheet([a, b, t])
 
 
-# ================================================================ Felhők között
-# Pihe-puha felhőpárnák hullámos széllel; az oszlop fehér-égszínkék
-# csavart felhőkötél csillámokkal, a fej és a talp egy-egy kis felhőpamacs.
-
-CLOUD_VARIANTS = [
-    dict(c=Ramp(['#a9c6e0', '#cfe2f2', '#ecf5fc', '#ffffff'], '#7e9fc0')),
-    dict(c=Ramp(['#d9a3c0', '#f0c4da', '#fde0ee', '#fff6fa'], '#b07894')),
-    dict(c=Ramp(['#d6bd7a', '#eedb9e', '#fbf0c8', '#fffbea'], '#a8904c')),
-]
-
-
-def cloud_shape(w, seed=0):
-    """Felső és alsó átlátszó sorok száma oszloponként (pamacsos szél)."""
-    tops, bots = [], []
-    for x in range(w):
-        p = (x + seed) % 10
-        t = [2, 1, 1, 0, 0, 0, 0, 1, 1, 2][p]
-        q = (x + seed + 5) % 8
-        b = [1, 0, 0, 0, 0, 0, 0, 1][q]
-        if x in (0, w - 1):
-            t, b = t + 2, b + 2
-        elif x in (1, w - 2):
-            t, b = t + 1, b + 1
-        tops.append(t)
-        bots.append(b)
-    return lambda x: (tops[x], bots[x])
-
-
-def cloud_front(w, v):
-    cl = v['c']
-    c = Canvas(w, PAD_H)
-    shape = cloud_shape(w)
-    for x in range(w):
-        t, b = shape(x)
-        for y in range(PAD_H):
-            if y < t or y >= PAD_H - b:
-                continue
-            rel = (y - t) / max(1, (PAD_H - b - t))
-            i = 3 if rel < 0.35 else (2 if rel < 0.6 else (1 if rel < 0.85 else 0))
-            c.a[y, x] = cl[i]
-    # kis pamacsok a test közepén
-    for x in range(6, w - 6, 10):
-        c.pxs([(x, 5), (x + 1, 5), (x + 2, 6)], cl[2])
-        c.pxs([(x - 1, 6), (x, 7), (x + 1, 7)], cl[3])
-    c.outline(cl.line, sel=False)
-    return c
-
-
-def cloud_mid(w, v, kind, back):
-    cl = v['c']
-    top = cl[3] if kind == 0 else cl[2]
-    shape = cloud_shape(w, seed=3 + kind * 4)
-    return mid_slice(w, top, cl[1], cl.line, back, shape=shape)
-
-
-def cloud_post_body():
-    white = Ramp(['#b6cde2', '#d6e6f4', '#f0f7fd', '#ffffff'], '#7e9fc0')
-    blue = Ramp(['#7fa6cc', '#9cc0e2', '#bcd8f2', '#dcecfa'], '#5a7ea6')
-    w, h = 14, 12
-
-    def col(x, y, i):
-        band = ((y + (x - 2)) // 3) % 2                 # csavart kötél
-        c = (blue if band else white)[i]
-        if (x, y) in ((5, 2), (9, 8)):
-            return rgb('#fff3a8')                       # csillám
-        return c
-    return post_canvas(w, h, 2, 12, col, white.line)
-
-
-def puff(w, h, blobs, ramp):
-    c = Canvas(w, h)
-    m = np.zeros(c.a.shape[:2], bool)
-    for (cx, cy, r) in blobs:
-        m |= c.ellipse(cx, cy, r, r * 0.8)
-    c.ball(m, w / 2, h * 0.4, w / 2, h * 0.9, ramp, thr=(0.25, 0.45, 0.7))
-    c.outline(ramp.line, sel=False)
-    return c
-
-
-def cloud_post_top():
-    ramp = CLOUD_VARIANTS[0]['c']
-    return puff(22, 6, [(5, 3, 3.5), (11, 2.5, 4.5), (17, 3, 3.5)], ramp)
-
-
-def cloud_post_base():
-    ramp = CLOUD_VARIANTS[0]['c']
-    return puff(30, 9, [(6, 5.5, 4.5), (14, 4.5, 6.0), (23, 5.5, 5.0)], ramp)
-
-
-def cloud_toys():
-    gold = Ramp(['#c08a18', '#e6b030', '#ffd95a', '#fff6c0'], '#6a4a08')
-    # csillag
-    a = toy_canvas(11, string=rgb('#c9d6e4'))
-    pts = []
-    for k in range(10):
-        r = 4.6 if k % 2 == 0 else 2.0
-        ang = -math.pi / 2 + k * math.pi / 5
-        pts.append((5.5 + r * math.cos(ang), 16 + r * math.sin(ang)))
-    m = a.poly(pts)
-    a.ball(m, 5.5, 16, 4.6, 4.6, gold)
-    a.outline()
-    # holdsarló
-    b = toy_canvas(11, string=rgb('#c9d6e4'))
-    m = b.ellipse(5.5, 16.5, 4.2, 4.2) & ~b.ellipse(7.5, 15.0, 3.6, 3.6)
-    b.ball(m, 5.5, 16.5, 4.2, 4.2, gold)
-    b.outline()
-    # angyaltoll
-    t = toy_canvas(10, string=rgb('#c9d6e4'))
-    fe = t.ellipse(5.5, 16, 2.6, 5.8, -0.25)
-    t.fill(fe, rgb('#f4f8fc'))
-    t.fill(fe & (t.X > 6), rgb('#d6e4f2'))
-    for i in range(10):
-        t.px(5 - (i > 6), 11 + i, rgb('#c2d4e8'))
-    t.outline(rgb('#7e9fc0'), sel=False)
-    return toys_sheet([a, b, t])
-
-
 # ---------------------------------------------------------------- összesítés
 
 # pads: (front, mid, változatok) vagy None, ha a lapokat a játék rajzolja;
@@ -1024,7 +909,6 @@ THEMES = {
     'galeria': dict(pads=(galeria_front, galeria_mid, GALERIA_VARIANTS), body=galeria_post_body, top=galeria_post_top, base=galeria_post_base, toys=galeria_toys),
     'rendelo': dict(pads=(rendelo_front, rendelo_mid, RENDELO_VARIANTS), body=rendelo_post_body, top=rendelo_post_top, base=rendelo_post_base, toys=rendelo_toys),
     'teto': dict(pads=(roof_front, roof_mid, ROOF_VARIANTS), body=roof_post_body, top=roof_post_top, base=roof_post_base, toys=roof_toys),
-    'felho': dict(pads=(cloud_front, cloud_mid, CLOUD_VARIANTS), body=cloud_post_body, top=cloud_post_top, base=cloud_post_base, toys=cloud_toys),
 }
 
 
@@ -1032,18 +916,23 @@ def as_image(x):
     return x if isinstance(x, Image.Image) else x.image()
 
 
+def build_theme(t):
+    files = {
+        'post_body.png': as_image(t['body']()),
+        'post_base.png': as_image(t['base']()),
+        'toys.png': as_image(t['toys']()),
+    }
+    if t.get('pads'):
+        files['pads.png'] = pads_atlas(*t['pads'])
+    if t.get('top'):
+        files['post_top.png'] = as_image(t['top']())
+    return files
+
+
 def build_all():
     """{téma-id: {fájlnév: kép}}"""
-    out = {}
-    for tid, t in THEMES.items():
-        files = {
-            'post_body.png': as_image(t['body']()),
-            'post_base.png': as_image(t['base']()),
-            'toys.png': as_image(t['toys']()),
-        }
-        if t.get('pads'):
-            files['pads.png'] = pads_atlas(*t['pads'])
-        if t.get('top'):
-            files['post_top.png'] = as_image(t['top']())
-        out[tid] = files
-    return out
+    with _scope:
+        return {tid: build_theme(t) for tid, t in THEMES.items()}
+
+
+_scope.close()

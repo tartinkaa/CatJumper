@@ -20,6 +20,10 @@ const Zones := preload("res://scripts/zones.gd")
 const Pickup := preload("res://scripts/pickup.gd")
 const Enemy := preload("res://scripts/enemy.gd")
 const DiscoPad := preload("res://scripts/disco_pad.gd")
+## A paszuly indái a kaparófákon (a 8. emelettől a háztetőig, lásd Zones.overgrowth).
+const VINE_WRAP := preload("res://assets/bean/wrap.png")        # az oszlopra tekeredő inda (ismétlődik)
+const VINE_DRAPE := preload("res://assets/bean/drape.png")      # a lapról lelógó indák, 3 változat
+const VINE_DRAPE_CELL := Vector2(24, 22)
 
 ## Minden szintnek saját, a témájához illő kaparófa-készlete van
 ## (assets/posts/<téma-id>/, lásd tools/art/posts.py): lapok, oszlop,
@@ -233,7 +237,7 @@ func _build_section(section: int, story: int) -> Array:
 
 	for i in pads.size():
 		var p: Dictionary = pads[i]
-		_add_platform(nodes, p, plan_posts(pads, i, base_y), skin(story), rng.randi_range(0, PAD_COLORS - 1), rng.randi_range(0, 2))
+		_add_platform(nodes, p, plan_posts(pads, i, base_y), skin(story), rng.randi_range(0, PAD_COLORS - 1), rng.randi_range(0, 2), Zones.overgrowth(story))
 		var safe: bool = story == 0 and absf(p["x"]) < SPAWN_SAFE_X and p["row"] <= 2
 		var roll := rng.randf()
 		if not safe and p["w"] >= 260.0 and roll < float(rules["enemy_on_platform"]):
@@ -270,7 +274,9 @@ func _build_section(section: int, story: int) -> Array:
 	return nodes
 
 
-func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, color: int, toy: int) -> void:
+## grow: mennyire nőtte be a paszuly a szintet (0..1): ekkora eséllyel
+## tekeredik inda egy oszlopra, és lóg le inda a lap aljáról.
+func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, color: int, toy: int, grow := 0.0) -> void:
 	var x: float = p["x"]
 	var y: float = p["y"]
 	var w: float = p["w"]
@@ -307,6 +313,10 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, co
 		var body_sp: Sprite2D = depth.sprite(post_body, POST_S, Vector2(post["x"], top), Rect2(0, 0, post_body.get_width(), art_len))
 		body_sp.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		nodes.append(body_sp)
+		if grow > 0.0 and _chance([roundi(post["x"]), roundi(top), 91]) < grow:
+			var vine: Sprite2D = depth.sprite(VINE_WRAP, POST_S, Vector2(post["x"], top), Rect2(0, 0, VINE_WRAP.get_width(), art_len))
+			vine.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			nodes.append(vine)
 		if sk["post_top"] != null:
 			nodes.append(depth.sprite(sk["post_top"], POST_S, Vector2(post["x"], top)))
 		nodes.append(depth.sprite(post_base, POST_S, Vector2(post["x"], float(post["bottom"])), Rect2(), Vector2(0.5, 1.0)))
@@ -348,13 +358,30 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, co
 		sp.modulate = Color(shade, shade, shade)
 		nodes.append(sp)
 
+	# A paszuly indái lelógnak a lap aljáról (a játék felőli végét szabadon hagyva).
+	if grow > 0.0:
+		var slots := maxi(1, floori((w - 120.0) / 90.0))
+		for k in slots:
+			if _chance([roundi(x), roundi(y), k, 57]) >= grow * 0.75:
+				continue
+			var dx := x - w * 0.5 + 34.0 + k * 90.0 + _chance([roundi(x), roundi(y), k, 58]) * 30.0
+			var cell := absi(hash([roundi(x), roundi(y), k, 59])) % 3
+			var dr: Sprite2D = depth.sprite(VINE_DRAPE, 1.0, Vector2(roundf(dx), y + (PAD_H_ART - 2) * px_size), Rect2(cell * VINE_DRAPE_CELL.x, 0, VINE_DRAPE_CELL.x, VINE_DRAPE_CELL.y))
+			dr.z_index = -1
+			nodes.append(dr)
+
 	# Lógó játék a homloklapon.
 	var toy_sp: Sprite2D = depth.sprite(sk["toys"], 1.0, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size), Rect2(toy * 11, 0, 11, 22))
 	toy_sp.z_index = -1
 	nodes.append(toy_sp)
 
 
-## A szint szabályai szerint: kutya (a múzeumban tolvaj cica) vagy porszívó.
+## 0 és 1 közötti, a megadott értékektől függő (mindig ugyanaz) véletlenszám.
+func _chance(key: Array) -> float:
+	return float(absi(hash([seed_value] + key)) % 10000) / 10000.0
+
+
+## A szint szabályai szerint: kutya (vagy a szoba saját ellensége) vagy porszívó.
 func _enemy_kind(rules: Dictionary, rng: RandomNumberGenerator) -> String:
 	return String(rules["dog_kind"]) if rng.randf() < float(rules["dog_share"]) else "vacuum"
 
