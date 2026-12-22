@@ -1,8 +1,9 @@
 """A felső emeletek ellenségei: a kísérleti patkány (7. emelet) és a laboráns
 (8. emelet). Mindkettő jobbra néz; a játék tükrözi, ha balra megy.
 
-  rat.png    6 képkocka, 40x24 (talpvonal: 22. sor) – fehér laborpatkány,
-             piros szemmel, a fülében sárga sorszámos jelölő
+  rat.png    6 képkocka, 40x24 (talpvonal: 22. sor) – "csuklyás" laborpatkány:
+             fehér test, sötét fej és hátcsík (így a világos szobában is jól
+             látszik), piros szem, a fülében sárga sorszámos jelölő
   labor.png  6 képkocka, 44x58 (talpvonal: 56. sor) – fehér köpenyes,
              védőszemüveges laboráns, kezében bugyborékoló zöld lombik
 """
@@ -11,10 +12,11 @@ from px import Canvas, Ramp, RampScope, rgb
 
 _scope = RampScope()
 
-FUR = Ramp(['#b9b3b8', '#dcd7db', '#f3f0f2', '#ffffff'], '#6a6068')
-FUR_FAR = Ramp(['#9a949a', '#b9b3b8', '#d2cdd1', '#e6e2e5'], '#5a5058')
+FUR = Ramp(['#a9a2a8', '#d0cace', '#efecee', '#ffffff'], '#352c34')
+FUR_FAR = Ramp(['#8a848a', '#a9a2a8', '#c6c0c5', '#dcd8db'], '#352c34')
+HOOD = Ramp(['#25222b', '#38343f', '#524d5a', '#77717f'], '#131116')      # a "csuklyás" patkány sötét feje és hátcsíkja
 PINK = Ramp(['#c9788e', '#eb9fb0', '#f9c3cf', '#ffe1e8'], '#7a3f50')
-EYE = rgb('#d23a4a')
+EYE = rgb('#ff5a6a')
 TAG = rgb('#f2c230')
 
 COAT = Ramp(['#aeb9c4', '#d3dbe3', '#eef2f6', '#ffffff'], '#56616e')
@@ -35,7 +37,7 @@ INK = rgb('#231518')
 # ---------------------------------------------------------------- patkány
 
 def rat_frame(phase):
-    """Futó laborpatkány: nyújtott test, a lábak párban lendülnek, a farok hullámzik."""
+    """Futó csuklyás laborpatkány: nyújtott test, a lábak párban lendülnek, a farok hullámzik."""
     W, H, g = 40, 24, 22
     c = Canvas(W, H)
     s = math.sin(phase)
@@ -75,7 +77,12 @@ def rat_frame(phase):
     ear_far = c.ellipse(hx - 3.6, hy - 5.2, 2.5, 2.7)
     c.fill(ear_far, PINK[1])
     head = c.ellipse(hx, hy, 4.6, 4.0) | c.poly([(hx + 1, hy - 3.2), (hx + 8.2, hy + 1.2), (hx + 1, hy + 3.6)])
-    c.ball(head, hx - 0.5, hy - 0.8, 8.0, 5.2, FUR)
+    c.ball(head, hx - 0.5, hy - 0.8, 8.0, 5.2, HOOD)
+    snout = head & (c.X > hx + 5.2)
+    c.fill(snout, PINK[2])
+    # a csuklya a vállra is ráér, és csíkban végigfut a háton
+    hood = (body & (c.X > hx - 7.5)) | (body & (c.Y < by - 3.6) & (c.X > 12))
+    c.ball(hood & ~head, 18.5, by - 1.0, 13.0, 7.0, HOOD)
     ear = c.ellipse(hx - 1.4, hy - 4.6, 2.9, 3.1)
     c.ball(ear, hx - 1.4, hy - 4.6, 2.9, 3.1, PINK, thr=(0.2, 0.45, 0.8))
     c.fill(c.ellipse(hx - 1.2, hy - 4.2, 1.4, 1.7), PINK[1])
@@ -83,8 +90,8 @@ def rat_frame(phase):
     # piros szem csillanással, rózsaszín orr, kilógó fogak
     ex, ey = int(hx + 2), int(hy - 1)
     c.pxs([(ex, ey), (ex + 1, ey), (ex, ey + 1), (ex + 1, ey + 1)], EYE)
-    c.px(ex, ey, rgb('#ff9aa6'))
-    c.px(int(hx + 8), int(hy + 1), PINK[1]); c.px(int(hx + 7), int(hy + 1), PINK[0])
+    c.px(ex, ey, rgb('#ffd0d6'))
+    c.px(int(hx + 8), int(hy + 1), PINK[0])
     c.px(int(hx + 6), int(hy + 3), (255, 255, 255, 255))
 
     # innenső lábak
