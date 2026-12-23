@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 
 cd "$root"
 git ls-files -z -- . ':!addons' ':!.github' | tar --null -T - -c | tar -x -C "$work"
-cp .github/web/export_presets.cfg "$work/"
+cp .github/web/web_preset.cfg "$work/export_presets.cfg"
 
 # A Godot AI bővítmény csak a szerkesztőhöz kell, a játékba nem kerül bele.
 sed -i -e '/^_mcp_game_helper=/d' -e '/^enabled=PackedStringArray("res:\/\/addons\//d' "$work/project.godot"
