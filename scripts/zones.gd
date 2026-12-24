@@ -52,7 +52,7 @@ const THEMES := [
 	},
 	{
 		"id": "kondi", "name": "Cica-konditerem",
-		"pictures": 3, "decor": 2, "furniture": 2, "hang": [1], "shadow": Color(0.1, 0.12, 0.2, 0.22),
+		"pictures": 3, "decor": 1, "furniture": 3, "hang": [0], "shadow": Color(0.1, 0.12, 0.2, 0.22),
 		"floor": {"style": "tiles", "size": 64.0, "tones": [Color("465266"), Color("3f4a5c")], "seam": Color("2c3442"), "face": Color("20252e"), "edge": Color("f59a3c")},
 		"ceiling": Color("dfe3e8"),
 	},

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1v3p6wb5125i"
-path="res://.godot/imported/decor1.png-d22d544d21a89b0470aa95aacdbb8b8d.ctex"
+uid="uid://cvsgdc83kjs6r"
+path="res://.godot/imported/furn2_sh.png-06dd5c6d109eb926109ed4529f8d94dc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/themes/kondi/decor1.png"
-dest_files=["res://.godot/imported/decor1.png-d22d544d21a89b0470aa95aacdbb8b8d.ctex"]
+source_file="res://assets/themes/kondi/furn2_sh.png"
+dest_files=["res://.godot/imported/furn2_sh.png-06dd5c6d109eb926109ed4529f8d94dc.ctex"]
 
 [params]
 
