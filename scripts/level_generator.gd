@@ -5,6 +5,9 @@
 ## függ, így ugyanoda visszatérve ugyanaz a pálya fogad, és oldalra, felfelé
 ## végtelen.
 ##
+## A háztetőtől fölfelé nincs több kaparófa: ott a paszuly járható leveleit
+## építi meg (a terv: bean_plan.gd, egy levél: bean_leaf.gd).
+##
 ## Egy szakaszban "macskabútorok" épülnek az emelet padlójáról felfelé:
 ## - az alsó két sor lapjainak oszlopa leérhet a padlóig,
 ## - a magasabb lapok oszlopa mindig egy alattuk lévő lapról indul,
@@ -20,7 +23,11 @@ const Zones := preload("res://scripts/zones.gd")
 const Pickup := preload("res://scripts/pickup.gd")
 const Enemy := preload("res://scripts/enemy.gd")
 const DiscoPad := preload("res://scripts/disco_pad.gd")
-## A paszuly indái a kaparófákon (a 8. emelettől a háztetőig, lásd Zones.overgrowth).
+const BeanPlan := preload("res://scripts/bean_plan.gd")
+const BeanLeaf := preload("res://scripts/bean_leaf.gd")
+const BeanShoot := preload("res://scripts/bean_shoot.gd")
+const SHOOT_BASE := preload("res://assets/bean/shoot_base.png")
+## A paszuly indái a kaparófákon (a 8. emelettől a 10-ig, lásd Zones.overgrowth).
 const VINE_WRAP := preload("res://assets/bean/wrap.png")        # az oszlopra tekeredő inda (ismétlődik)
 const VINE_DRAPE := preload("res://assets/bean/drape.png")      # a lapról lelógó indák, 3 változat
 const VINE_DRAPE_CELL := Vector2(24, 22)
@@ -51,9 +58,15 @@ const POST_S := 0.961                             # az oszlopok a lap mélység�
 const PIGEON_RANGE := 230.0                       # a galamb ennyit repül jobbra-balra a helyétől
 const PIGEON_DROP := 34.0                         # a két lapsor közti sáv közepéhez képest ennyivel lejjebb repül
 const SPAWN_SAFE_X := 520.0                       # a kezdőhely körül nincs ellenség
+# a paszuly levelein (a háztetőtől fölfelé):
+const LEAF_ENEMY_SHARE := 0.5                     # a lapokhoz képest ennyiszer olyan gyakori az ellenség
+const LEAF_ENEMY_MIN_W := 300.0                   # ennél rövidebb levélen nincs ellenség
+const LEAF_SAFE := 110.0                          # a szár mellett ennyi helyre nem jön be az ellenség
+const LEAF_EXTRA_CHANCE := 0.45                   # katica, hüvely vagy virág a levélen
 
 var seed_value := 0
 var depth: Node
+var bean_plan: BeanPlan
 var _sections := {}       # Vector2i(szakasz, emelet) -> Array[Node]
 var _collected := {}      # felvett jutifalik kulcsai
 var _skins := {}          # téma-id -> {"pads": Texture2D, ...}
@@ -110,7 +123,13 @@ func skin(story: int) -> Dictionary:
 
 ## Egy szakasz lapjainak terve: szótárak listája (x, y, w, wi, row, support).
 ## A support a tartó lap indexe a listában, vagy -1, ha a padlóról indul.
+## A háztetőtől fölfelé a szakaszban álló babszárak levelei (bean_plan.gd leaves()).
 func plan_section(section: int, story: int) -> Array:
+	if Zones.is_roof_zone(story):
+		var all: Array = []
+		for plant in _plants(section, story):
+			all.append_array(bean_plan.leaves(plant, story))
+		return all
 	var rng := _rng(section, story)
 	var left := section * SECTION_W + SECTION_MARGIN
 	var right := (section + 1) * SECTION_W - SECTION_MARGIN
@@ -233,7 +252,10 @@ func _build_section(section: int, story: int) -> Array:
 	var rules: Dictionary = Zones.rules(story)
 	var rng := _rng(section, story, 99)
 	var base_y := Zones.floor_y(story)
-	var pads := plan_section(section, story)
+	var bean := Zones.is_roof_zone(story)
+	if bean:
+		_build_bean(nodes, section, story, rules, rng)
+	var pads: Array = [] if bean else plan_section(section, story)
 
 	for i in pads.size():
 		var p: Dictionary = pads[i]
@@ -263,7 +285,7 @@ func _build_section(section: int, story: int) -> Array:
 			_add_pickup(nodes, "treat", Vector2(sx + rng.randf_range(-150.0, 150.0), base_y - 32.0), "%d:%d:f%d" % [section, story, slot])
 
 	# a háztetőn és fölötte: galambok repkednek két lapsor között
-	if Zones.is_roof_zone(story):
+	if bean:
 		var prng := _rng(section, story, 7)
 		var count := prng.randi_range(0, 1) if story == Zones.ROOF_STORY else prng.randi_range(0, 2)
 		for i in count:
@@ -272,6 +294,60 @@ func _build_section(section: int, story: int) -> Array:
 			var py := base_y - (row + 0.5) * ROW_H + PIGEON_DROP
 			nodes.append(_add_enemy("pigeon", px, py, px - PIGEON_RANGE, px + PIGEON_RANGE))
 	return nodes
+
+
+func _plants(section: int, story: int) -> Array:
+	return bean_plan.plants_between(section * SECTION_W, (section + 1) * SECTION_W, story)
+
+
+## A paszuly egy szakasza: a hajtások szára és minden tő levelei, rajtuk
+## jutifalik, egerek és ellenségek.
+func _build_bean(nodes: Array, section: int, story: int, rules: Dictionary, rng: RandomNumberGenerator) -> void:
+	for plant in _plants(section, story):
+		if BeanPlan.is_shoot(plant):
+			var shoot := BeanShoot.new()
+			shoot.plan = bean_plan
+			shoot.plant = plant
+			shoot.story = story
+			shoot.s = POST_S
+			shoot.px = depth.PX
+			shoot.z_index = -3
+			depth.layer(POST_S).add_child(shoot)
+			nodes.append(shoot)
+			if story == Zones.ROOF_STORY:
+				var root := Vector2(bean_plan.plant_x(plant, Zones.floor_y(story)), Zones.floor_y(story))
+				nodes.append(depth.sprite(SHOOT_BASE, POST_S, root, Rect2(), Vector2(0.5, 1.0)))
+		var leaves := bean_plan.leaves(plant, story)
+		var enemy_row := -9
+		var color := 0
+		for i in leaves.size():
+			var l: Dictionary = leaves[i]
+			var leaf := BeanLeaf.new()
+			leaf.depth = depth
+			leaf.leaf = l
+			leaf.front_s = PAD_SLICES[-1]
+			if not l["pair"]:
+				color = rng.randi_range(0, BeanLeaf.COLORS - 1)      # egy levélpár két fele egyforma
+			leaf.color = color
+			leaf.extra = rng.randi_range(0, BeanLeaf.EXTRAS - 1) if rng.randf() < LEAF_EXTRA_CHANCE else -1
+			depth.world.add_child(leaf)
+			nodes.append(leaf)
+
+			var x: float = l["x"]
+			var y: float = l["y"]
+			var w: float = l["w"]
+			var side: int = l["side"]
+			var key := "%d:%d:b%d" % [plant, story, i]
+			# két egymás utáni csomón nincs ellenség, és a szár melletti rész mindig szabad
+			if w >= LEAF_ENEMY_MIN_W and l["row"] > enemy_row + 1 and rng.randf() < float(rules["enemy_on_platform"]) * LEAF_ENEMY_SHARE:
+				enemy_row = l["row"]
+				var near: float = l["stem"] + side * LEAF_SAFE
+				var far: float = x + side * (w * 0.5 - 40.0)
+				nodes.append(_add_enemy(_enemy_kind(rules, rng), (near + far) * 0.5, y, minf(near, far), maxf(near, far)))
+			elif rng.randf() < float(rules["mouse_chance"]):
+				_add_pickup(nodes, "mouse", Vector2(x + side * rng.randf_range(-0.1, 0.25) * w, y), key)
+			elif rng.randf() < float(rules["treat_chance"]):
+				_add_pickup(nodes, "treat", Vector2(x + side * rng.randf_range(-0.2, 0.3) * w, y - 36.0), key)
 
 
 ## grow: mennyire nőtte be a paszuly a szintet (0..1): ekkora eséllyel

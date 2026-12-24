@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cudlbofb3acuj"
-path="res://.godot/imported/post_top.png-351c6768e094d5085b9efbc124b58c55.ctex"
+uid="uid://y8ptuew1c6q1"
+path="res://.godot/imported/leaf_front.png-cc2af2300af0a12de671e62f5c8d838c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/posts/teto/post_top.png"
-dest_files=["res://.godot/imported/post_top.png-351c6768e094d5085b9efbc124b58c55.ctex"]
+source_file="res://assets/bean/leaf_front.png"
+dest_files=["res://.godot/imported/leaf_front.png-cc2af2300af0a12de671e62f5c8d838c.ctex"]
 
 [params]
 

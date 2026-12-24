@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b14kg8ni4rgh1"
-path="res://.godot/imported/pads.png-381d9f10ffdff23c5ed9913b157a0cbc.ctex"
+uid="uid://cigw4tamhvfiy"
+path="res://.godot/imported/shoot.png-95a395b155bd68470f06fc019cd550e8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/posts/teto/pads.png"
-dest_files=["res://.godot/imported/pads.png-381d9f10ffdff23c5ed9913b157a0cbc.ctex"]
+source_file="res://assets/bean/shoot.png"
+dest_files=["res://.godot/imported/shoot.png-95a395b155bd68470f06fc019cd550e8.ctex"]
 
 [params]
 

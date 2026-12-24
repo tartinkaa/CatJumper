@@ -9,6 +9,7 @@ const WallLayer := preload("res://scripts/wall_layer.gd")
 const FloorLayer := preload("res://scripts/floor_layer.gd")
 const SkyLayer := preload("res://scripts/sky_layer.gd")
 const RoofLayer := preload("res://scripts/roof_layer.gd")
+const BeanPlan := preload("res://scripts/bean_plan.gd")
 const BeanLayer := preload("res://scripts/bean_layer.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Zones := preload("res://scripts/zones.gd")
@@ -58,7 +59,9 @@ func _ready() -> void:
 	add_child(roof)
 	roof.build()
 
+	var bean_plan := BeanPlan.new(seed_value)
 	bean = BeanLayer.new()
+	bean.bean_plan = bean_plan
 	bean.depth = depth
 	bean.seed_value = seed_value
 	add_child(bean)
@@ -71,6 +74,7 @@ func _ready() -> void:
 	level = LevelGenerator.new()
 	level.depth = depth
 	level.seed_value = seed_value
+	level.bean_plan = bean_plan
 	add_child(level)
 
 	cat = Cat.new()

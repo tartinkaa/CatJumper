@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://m3mad3ehje3v"
-path="res://.godot/imported/post_body.png-9aa8ebaaf2b2c814968c126a5d7acacc.ctex"
+uid="uid://tp6y28v72mtq"
+path="res://.godot/imported/shoot_base.png-7754a69cf76ea039fc666965d37c0c92.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/posts/felho/post_body.png"
-dest_files=["res://.godot/imported/post_body.png-9aa8ebaaf2b2c814968c126a5d7acacc.ctex"]
+source_file="res://assets/bean/shoot_base.png"
+dest_files=["res://.godot/imported/shoot_base.png-7754a69cf76ea039fc666965d37c0c92.ctex"]
 
 [params]
 

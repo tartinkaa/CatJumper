@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://df7qvdcd4q5w7"
-path="res://.godot/imported/pads.png-d781d955354de52a2f5697d564075345.ctex"
+uid="uid://ckj4n8pnqyubo"
+path="res://.godot/imported/petiole.png-0dc193ea68860d4a186ea8ffe9f7d13a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/posts/felho/pads.png"
-dest_files=["res://.godot/imported/pads.png-d781d955354de52a2f5697d564075345.ctex"]
+source_file="res://assets/bean/petiole.png"
+dest_files=["res://.godot/imported/petiole.png-0dc193ea68860d4a186ea8ffe9f7d13a.ctex"]
 
 [params]
 

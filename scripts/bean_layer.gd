@@ -7,9 +7,14 @@
 ##
 ## A szárak a fal és a bútorok előtt, de a kaparófák mögött állnak (0.86-os
 ## mélység), így Cinit soha nem takarják. A képek: assets/bean/ (tools/art/bean.py).
+##
+## A háztetőtől fölfelé a szárak járható leveleit a level_generator.gd építi
+## (bean_plan.gd terve szerint); itt ott már csak hüvelyek nőnek a száron, hogy
+## díszlevelet ne lehessen járható levélnek nézni.
 extends Node
 
 const Zones := preload("res://scripts/zones.gd")
+const BeanPlan := preload("res://scripts/bean_plan.gd")
 const TRUNK := preload("res://assets/bean/trunk.png")
 const BASE := preload("res://assets/bean/base.png")
 const HOLE := preload("res://assets/bean/hole.png")
@@ -22,14 +27,14 @@ const LEAVES := [
 
 const S := 0.86                      # a szár mélysége (a födém szeletei között)
 const S_HOLE := 0.87                 # a feltört födém törmeléke közvetlenül a szár előtt
-const SPACING := 1500.0              # két szár távolsága (világ-px)
-const JITTER := 260.0                # ennyivel térhet el egy szár a rácstól
 const PART_STEP := 150.0             # ilyen sűrűn nőhet levél vagy hüvely a száron (világ-px)
 const LEAF_INSET := 16.0             # a levél szára ennyi rajzpixellel a szár széle mögül indul
+const ROOF_CLEAR := 120.0            # a háztető padlója alatt ennyivel már nincs díszlevél
 const KEEP_MARGIN := 300.0           # a képernyőn túl ennyivel előre elkészül
 
 var depth: Node
 var seed_value := 0
+var bean_plan: BeanPlan              # a szárak helye
 var _u := 1.0                        # egy rajzpixel a szár rétegének egységeiben
 var _base_y := 0.0                   # a labor padlója
 var _trunk_bottom := 0.0             # a szár alja: a tartályból kilépő szár teteje
@@ -46,10 +51,8 @@ func build() -> void:
 	_tile = TRUNK.get_height() * _u
 
 
-## A szár vízszintes helye: szakaszonként egy, a rácstól véletlenül eltolva.
 func stalk_x(i: int) -> float:
-	var h := absi(hash([seed_value, i, 8128]))
-	return roundf((i + 0.5) * SPACING + (float(h % 2001) / 1000.0 - 1.0) * JITTER)
+	return bean_plan.trunk_x(i)
 
 
 func update_around(center: Vector2, view: Vector2) -> void:
@@ -60,8 +63,8 @@ func update_around(center: Vector2, view: Vector2) -> void:
 		# a labor padlója alatt nincs paszuly
 		_clear()
 		return
-	var i0 := floori((center.x - half.x - KEEP_MARGIN) / SPACING) - 1
-	var i1 := floori((center.x + half.x + KEEP_MARGIN) / SPACING) + 1
+	var i0 := floori((center.x - half.x - KEEP_MARGIN) / BeanPlan.TRUNK_SPACING) - 1
+	var i1 := floori((center.x + half.x + KEEP_MARGIN) / BeanPlan.TRUNK_SPACING) + 1
 	for i in range(i0, i1 + 1):
 		if not _stalks.has(i):
 			_stalks[i] = _make_stalk(i)
@@ -156,6 +159,8 @@ func _make_part(i: int, j: int) -> Array:
 		var pods: Sprite2D = depth.sprite(PODS, S, Vector2(x + side * (edge + 10.0 * _u), y), Rect2(), Vector2(0.5, 0.0))
 		pods.z_index = 2
 		nodes.append(pods)
+		return nodes
+	if y < Zones.floor_y(Zones.ROOF_STORY) + ROOF_CLEAR:
 		return nodes
 	var tex: Texture2D = LEAVES[h / 64 % LEAVES.size()]
 	var leaf: Sprite2D = depth.sprite(tex, S, Vector2(x + side * edge, y), Rect2(), Vector2(0.0 if side > 0.0 else 1.0, 0.5))

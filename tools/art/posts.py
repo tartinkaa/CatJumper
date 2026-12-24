@@ -1,7 +1,8 @@
 """Témához illő kaparófák: lapok, oszlopok, talpak, fejek és lógó játékok.
 
-Minden szintnek (az öt szoba, a háztető és a felhőszintek) saját
-kaparófa-készlete van az assets/posts/<id>/ mappában:
+Minden szobának saját kaparófa-készlete van az assets/posts/<id>/ mappában
+(az 5. emelettől: posts_upper.py; a háztetőtől fölfelé a paszuly levelei
+vannak a kaparófák helyett: bean_pads.py):
 
   pads.png       lapok atlasza: oszlopok = elöl, hátul, köztes A, köztes B;
                  sorok = színváltozat * 5 + szélesség-index (12 px magas sorok)
@@ -760,144 +761,6 @@ def rendelo_toys():
     return toys_sheet([a, b, t])
 
 
-# ================================================================ Háztető
-# Viharvert deszkák szögekkel; az oszlop rozsdás bádog lefolyócső
-# bilincsekkel, a talp téglatömb.
-
-ROOF_VARIANTS = [
-    dict(wood=Ramp(['#5f5a52', '#7e786d', '#a09a8c', '#c4beae'], '#2f2b26'), paint=None),
-    dict(wood=Ramp(['#5a3a20', '#80552f', '#a87644', '#c99a63'], '#33200f'), paint=None),
-    dict(wood=Ramp(['#5a3a20', '#80552f', '#a87644', '#c99a63'], '#33200f'),
-         paint=Ramp(['#2f5a4a', '#3f7a62', '#5b9c80', '#86c2a4'], '#16302a')),
-]
-NAIL = Ramp(['#3a3c40', '#5a5d63', '#8a8e96', '#c0c4cc'], '#1a1b1e')
-BRICKS = Ramp(['#7a2f22', '#a4432f', '#c65d3f', '#e0835c'], '#3d1711')
-
-
-def roof_front(w, v):
-    wood = v['wood']
-    c = Canvas(w, PAD_H)
-    c.fill(c.rect(0, 0, w, PAD_H), wood.line)
-    rnd = random.Random(w * 5 + (1 if v['paint'] else 0))
-    for (y0, y1) in ((1, 6), (6, 11)):                  # két deszka egymás fölött
-        c.fill(c.rect(1, y0, w - 1, y1), wood[2])
-        c.fill(c.rect(1, y0, w - 1, y0 + 1), wood[3])
-        c.fill(c.rect(1, y1 - 1, w - 1, y1), wood[1])
-        for _ in range(w // 6):                         # erezet
-            x = rnd.randrange(2, w - 8)
-            y = rnd.randrange(y0 + 1, y1 - 1)
-            for k in range(rnd.randrange(3, 8)):
-                c.px(x + k, y, wood[1])
-        kx = rnd.randrange(8, w - 8)                    # göcs
-        c.pxs([(kx, y0 + 2), (kx + 1, y0 + 2)], wood[0])
-        c.px(kx + 1, y0 + 1, wood[1])
-    if v['paint']:                                      # pattogzó zöld festék
-        p = v['paint']
-        for y in range(1, 11):
-            for x in range(1, w - 1):
-                n = math.sin(x * 0.37 + y * 0.9) + math.sin(x * 0.13 - y * 0.4) * 1.3
-                if n > -0.6:
-                    base = tuple(int(q) for q in c.a[y, x])
-                    i = 3 if base == wood[3] else (1 if base in (wood[1], wood[0]) else 2)
-                    c.a[y, x] = p[i]
-    c.fill(c.rect(1, 6, w - 1, 7), wood.line)           # rés a deszkák közt
-    for x in list(range(4, w - 4, 34)) + [w - 5]:       # szögek
-        for y in (3, 8):
-            c.px(x, y, NAIL[3]); c.px(x + 1, y, NAIL[1])
-            c.px(x, y + 1, (60, 40, 30, 255))           # rozsdacsík
-    round_corners(c, wood.line)
-    return c
-
-
-def roof_mid(w, v, kind, back):
-    wood = v['paint'] or v['wood']
-    top = wood[3] if kind == 0 else wood[2]
-    return mid_slice(w, top, dark(v['wood'][0], 0.8), wood.line, back, speck=(wood[1], 0.1), seed=kind)
-
-
-def roof_post_body():
-    tin = Ramp(['#4f6672', '#718b97', '#9ab2bc', '#c9dbe2'], '#27353c')
-    rust = Ramp(['#5a2d1a', '#84462a', '#ad6238', '#d08a55'], '#2e160c')
-    w, h = 14, 16
-    rnd = random.Random(4)
-    spots = {(rnd.randrange(3, 11), rnd.randrange(3, 14)) for _ in range(9)}
-
-    def col(x, y, i):
-        if y in (0, 1, 2):                              # bilincs
-            return [NAIL[0], NAIL[1], NAIL[2], NAIL[3]][min(3, i + (1 if y == 0 else 0))] if y < 2 else NAIL[0]
-        if (x, y) in spots or (x - 1, y) in spots or (x, y - 1) in spots and y < 10:
-            return rust[i]
-        if (x, y - 2) in spots and (x + y) % 2:
-            return rust[max(0, i - 1)]                  # lefolyó rozsdacsík
-        if y == 9:
-            return tin[max(0, i - 1)]                   # cső illesztése
-        return tin[i]
-    c = post_canvas(w, h, 2, 12, col, tin.line)
-    for x in range(1, 13):                              # a bilincs kicsit szélesebb
-        c.a[0, x] = NAIL[2] if x > 1 else NAIL.line
-        c.a[1, x] = NAIL[1] if x > 1 else NAIL.line
-    c.a[0, 0] = c.a[1, 0] = c.a[0, 13] = c.a[1, 13] = NAIL.line
-    return c
-
-
-def roof_post_top():
-    w, h = 18, 3
-    c = Canvas(w, h)
-    c.fill(c.rect(0, 0, w, h), NAIL.line)
-    c.fill(c.rect(1, 0, w - 1, 2), NAIL[2])
-    c.fill(c.rect(1, 0, w - 1, 1), NAIL[3])
-    c.pxs([(3, 1), (w - 4, 1)], NAIL[0])
-    return c
-
-
-def roof_post_base():
-    w, h = 24, 9
-    c = Canvas(w, h)
-    c.fill(c.rect(0, 0, w, h), BRICKS.line)
-    mortar = rgb('#d9c3a5')
-    c.fill(c.rect(1, 1, w - 1, h - 1), mortar)
-    for row, y in enumerate((1, 5)):
-        off = 0 if row == 0 else 5
-        x = 1 - off
-        while x < w - 1:
-            x0, x1 = max(1, x), min(w - 1, x + 9)
-            c.fill(c.rect(x0, y, x1, y + 3), BRICKS[2])
-            c.fill(c.rect(x0, y, x1, y + 1), BRICKS[3])
-            c.fill(c.rect(x0, y + 2, x1, y + 3), BRICKS[1])
-            x += 10
-    c.pxs([(4, 2), (15, 6), (19, 3)], BRICKS[0])
-    return c
-
-
-def roof_toys():
-    # ruhacsipesz
-    a = toy_canvas(11)
-    wood = Ramp(['#9a6a38', '#bf8c52', '#ddb075', '#f0cf9a'], '#4f3216')
-    a.fill(a.poly([(4, 11), (6, 11), (6, 21), (5, 21)]), wood[2])
-    a.fill(a.poly([(6, 11), (8, 11), (7, 21), (6, 21)]), wood[3])
-    a.fill(a.rect(3, 14, 9, 16), NAIL[2])
-    a.fill(a.rect(3, 14, 9, 15), NAIL[3])
-    a.outline()
-    # galambtoll
-    b = toy_canvas(10)
-    fe = b.ellipse(5.5, 16, 2.4, 5.8, 0.25)
-    b.fill(fe, rgb('#a3a7b8'))
-    b.fill(fe & (b.X < 5.2), rgb('#cfd2de'))
-    b.fill(fe & (b.Y > 19), rgb('#56596a'))
-    for i in range(10):
-        b.px(5 + (i > 6), 11 + i, rgb('#e8eaf0'))
-    b.outline((40, 42, 56, 255), sel=False)
-    # konzervdoboz
-    t = toy_canvas(12)
-    can = t.rect(2, 13, 10, 21)
-    t.tube(can, 6, 10, 6, 24, 4.0, Ramp(['#5d6670', '#8a939c', '#bcc4cc', '#eef2f6'], '#2a3036'))
-    t.fill(t.rect(2, 15, 10, 19), rgb('#c23a3a'))
-    t.fill(t.rect(2, 16, 10, 17), rgb('#f2d24a'))
-    t.fill(t.rect(2, 15, 4, 19), rgb('#e06060'))
-    t.outline()
-    return toys_sheet([a, b, t])
-
-
 # ---------------------------------------------------------------- összesítés
 
 # pads: (front, mid, változatok) vagy None, ha a lapokat a játék rajzolja;
@@ -908,7 +771,6 @@ THEMES = {
     'disco': dict(pads=None, body=disco_post_body, top=disco_post_top, base=disco_post_base, toys=disco_toys),
     'galeria': dict(pads=(galeria_front, galeria_mid, GALERIA_VARIANTS), body=galeria_post_body, top=galeria_post_top, base=galeria_post_base, toys=galeria_toys),
     'rendelo': dict(pads=(rendelo_front, rendelo_mid, RENDELO_VARIANTS), body=rendelo_post_body, top=rendelo_post_top, base=rendelo_post_base, toys=rendelo_toys),
-    'teto': dict(pads=(roof_front, roof_mid, ROOF_VARIANTS), body=roof_post_body, top=roof_post_top, base=roof_post_base, toys=roof_toys),
 }
 
 
