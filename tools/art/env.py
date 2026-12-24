@@ -1,161 +1,17 @@
-"""Környezet: kaparófa-platformok, fal, ablak, képek, polc, távoli város, felhők."""
+"""Környezet: fal, ablak, távoli város, felhők."""
 import math
 import random
 import numpy as np
 from PIL import Image
 from px import Canvas, Ramp, rgb
 
-# ---------- kaparófa lapok ----------
-FABRICS = [
-    Ramp(['#4d3a78', '#6b54a3', '#8f78c9', '#b7a4e6'], '#2a1d47'),   # levendula
-    Ramp(['#1f5e63', '#2f8a86', '#52b3a4', '#8fdcc4'], '#12383d'),   # türkiz
-    Ramp(['#8c3b4a', '#c25a63', '#e58a84', '#ffc0ad'], '#4f1d2a'),   # lazac
-]
-PAD_WIDTHS = [110, 130, 150, 180, 220]
-PAD_H = 12
-PAD_CELL_W = 224
-SISAL = Ramp(['#8a6230', '#b98d4c', '#dcb876', '#f3dca4'], '#4a3216')
+# ---------- közös anyagok ----------
+# (a kaparófák témánként a posts.py-ban vannak)
 WOOD = Ramp(['#5a3a20', '#80552f', '#a87644', '#c99a63'], '#33200f')
-
-
-def pad_front(w, fab):
-    c = Canvas(w, PAD_H)
-    line = fab.line
-    c.fill(c.rect(0, 0, w, PAD_H), line)
-    # belső felület (1 px körvonal, lekerekített sarkok)
-    inner = c.rect(1, 1, w - 1, PAD_H - 1)
-    c.fill(inner, fab[2])
-    c.fill(c.rect(1, 1, w - 1, 2), fab[3])                 # bolyhos felső él
-    c.fill(c.rect(1, 2, w - 1, 3), fab[3])
-    c.fill(c.rect(1, PAD_H - 4, w - 1, PAD_H - 2), fab[1])  # alsó árnyék
-    c.fill(c.rect(1, PAD_H - 2, w - 1, PAD_H - 1), fab[0])
-    # bolyhok a felső élen és öltések
-    rnd = random.Random(w * 7 + len(fab.t[0]))
-    for x in range(2, w - 2):
-        if rnd.random() < 0.35:
-            c.px(x, 3, fab[3])
-        if rnd.random() < 0.18:
-            c.px(x, 2, fab[2])
-    for x in range(4, w - 4, 4):
-        c.px(x, 6, fab[1]); c.px(x + 1, 6, fab[3])
-    # lekerekített sarkok
-    for (x, y) in ((0, 0), (w - 1, 0), (0, PAD_H - 1), (w - 1, PAD_H - 1)):
-        c.a[y, x] = (0, 0, 0, 0)
-    for (x, y) in ((1, 1), (w - 2, 1), (1, PAD_H - 2), (w - 2, PAD_H - 2)):
-        c.a[y, x] = line
-    # mancs-embléma középen
-    mx = w // 2
-    paw = fab[0]
-    c.pxs([(mx - 1, 7), (mx, 7), (mx - 1, 8), (mx, 8), (mx - 2, 5), (mx + 1, 5), (mx - 3, 7), (mx + 2, 7)], paw)
-    return c
-
-
-def pad_mid(w, fab, variant, back=False):
-    """Közbülső szelet: felül a lap teteje (világos plüss), alul az alja (sötét).
-
-    Ezekből csak a kilógó perem látszik: felülről nézve a felső sorok (a lap
-    teteje), alulról az alsók (a lap alja), oldalról a szélső oszlopok.
-    """
-    c = Canvas(w, PAD_H)
-    half = PAD_H // 2
-    top = fab[3] if variant == 0 else rgb_mix(fab[3], fab[2], 0.30)
-    under = rgb_mix(fab[0], fab.line, 0.25) if variant == 0 else rgb_mix(fab[0], fab.line, 0.5)
-    c.fill(c.rect(0, 0, w, half), top)
-    c.fill(c.rect(0, half, w, PAD_H), under)
-    rnd = random.Random(w * 13 + variant * 101)
-    for x in range(1, w - 1):
-        for y in range(0, half):
-            if rnd.random() < 0.08:
-                c.px(x, y, fab[2])
-    if back:
-        c.fill(c.rect(0, 0, w, 1), fab.line)
-        c.fill(c.rect(0, PAD_H - 1, w, PAD_H), fab.line)
-        c.fill(c.rect(0, 0, 1, PAD_H), fab.line)
-        c.fill(c.rect(w - 1, 0, w, PAD_H), fab.line)
-    return c
 
 
 def rgb_mix(a, b, t):
     return tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3)) + (255,)
-
-
-def pads_atlas():
-    """Oszlopok: elöl, hátul, köztes A, köztes B. Sorok: szín*6 + szélesség-index."""
-    out = Image.new('RGBA', (PAD_CELL_W * 4, PAD_H * len(FABRICS) * len(PAD_WIDTHS)), (0, 0, 0, 0))
-    for ci, fab in enumerate(FABRICS):
-        for wi, w in enumerate(PAD_WIDTHS):
-            y = (ci * len(PAD_WIDTHS) + wi) * PAD_H
-            for k, cv in enumerate((pad_front(w, fab), pad_mid(w, fab, 0, back=True), pad_mid(w, fab, 0), pad_mid(w, fab, 1))):
-                out.paste(cv.image(), (k * PAD_CELL_W, y))
-    return out
-
-
-def post_body():
-    """Szizálkötéllel tekert oszlop függőlegesen csempézhető darabja (18x12)."""
-    w, h = 18, 12
-    c = Canvas(w, h)
-    x0, x1 = 3, 15
-    body = c.rect(x0, 0, x1, h)
-    c.tube(body, (x0 + x1) / 2, -5, (x0 + x1) / 2, h + 5, 6.0, SISAL, thr=(0.28, 0.5, 0.86))
-    # kötélmenetek: ferde sötét vonalak, 4 pixelenként ismétlődnek
-    for y in range(-8, h + 8, 4):
-        for x in range(x0, x1):
-            yy = y + (x - x0) // 3
-            if 0 <= yy < h:
-                cur = tuple(int(v) for v in c.a[yy, x])
-                idx = SISAL.t.index(cur) if cur in SISAL.t else 1
-                c.px(x, yy, SISAL[max(0, idx - 1)])
-    c.fill(c.rect(x0 - 1, 0, x0, h), SISAL.line)
-    c.fill(c.rect(x1, 0, x1 + 1, h), SISAL.line)
-    return c
-
-
-def post_base():
-    """Az oszlop fa talpa (18x5)."""
-    w, h = 18, 5
-    c = Canvas(w, h)
-    c.fill(c.rect(0, 0, w, h), WOOD.line)
-    c.fill(c.rect(1, 1, w - 1, h - 1), WOOD[2])
-    c.fill(c.rect(1, 1, w - 1, 2), WOOD[3])
-    c.fill(c.rect(1, h - 2, w - 1, h - 1), WOOD[1])
-    for (x, y) in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
-        c.a[y, x] = (0, 0, 0, 0)
-    return c
-
-
-def toys():
-    """Lógó játékok: labda, toll, csengő. 11x22-es cellák."""
-    cw, ch = 11, 22
-    out = Image.new('RGBA', (cw * 3, ch), (0, 0, 0, 0))
-    red = Ramp(['#8e1f2a', '#c8323c', '#ee5a5f', '#ff9a94'], '#4d1018')
-    gold = Ramp(['#9a6a12', '#d49a1e', '#f6c93f', '#fff09a'], '#5a3a08')
-    blue = Ramp(['#234a8a', '#3672c4', '#62a3ea', '#a9d4ff'], '#152a52')
-    # labda
-    c = Canvas(cw, ch)
-    c.fill(c.rect(5, 0, 6, 12), rgb('#3a2a20'))
-    b = c.ellipse(5.5, 16, 3.6, 3.6)
-    c.ball(b, 5.5, 16, 3.6, 3.6, red)
-    c.outline()
-    out.paste(c.image(), (0, 0))
-    # toll
-    c = Canvas(cw, ch)
-    c.fill(c.rect(5, 0, 6, 9), rgb('#3a2a20'))
-    f = c.ellipse(5.5, 14.5, 2.6, 5.6)
-    c.ball(f, 5.5, 14.5, 2.6, 5.6, blue)
-    c.fill(c.rect(5, 9, 6, 20), blue[3])
-    c.pxs([(4, 12), (6, 14), (4, 16), (6, 18)], blue[0])
-    c.outline()
-    out.paste(c.image(), (cw, 0))
-    # csengő
-    c = Canvas(cw, ch)
-    c.fill(c.rect(5, 0, 6, 11), rgb('#3a2a20'))
-    b = c.ellipse(5.5, 15, 3.4, 3.4)
-    c.ball(b, 5.5, 15, 3.4, 3.4, gold)
-    c.fill(c.rect(3, 16, 8, 17), gold[0])
-    c.px(5, 17, gold.line)
-    c.outline()
-    out.paste(c.image(), (cw * 2, 0))
-    return out
 
 
 # ---------- fal ----------

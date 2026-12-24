@@ -25,6 +25,9 @@ const SHADOW_PAD := 16.0
 ## nagyobb szám = sötétebb árnyék a falon.
 const SHADOW_STRENGTH := 2.2
 const SIGN_Y := 0.1                  # az emelettábla magassága a tömbben (fent, hogy a bútorok elférjenek alatta)
+## A paszuly indái a falon (a 8. emelettől, lásd Zones.overgrowth): 0 = a
+## mennyezetről lelógó, 1 = a padlóról felkúszó, 2 = keresztben futó, 3 = levélcsomó.
+const CREEPERS := 4
 
 var depth: Node
 var seed_value := 0
@@ -208,6 +211,35 @@ func _too_close_to_same(cx: int, cy: int, item: Dictionary) -> bool:
 	return false
 
 
+## A paszuly indái a faltömbön: a mennyezetről lógnak, a padlóról kúsznak fel,
+## vagy a fal közepén futnak. A tárgyak és az ablakkeretek elé kerülnek.
+func _add_creepers(nodes: Array, cx: int, cy: int, story: int, row: int, origin: Vector2, is_window: bool) -> void:
+	var grow := Zones.overgrowth(story)
+	if grow <= 0.0 or story >= Zones.ROOF_STORY:
+		return
+	for n in 2:
+		var h := absi(hash([seed_value, cx, cy, n, 4242]))
+		if float(h % 1000) / 1000.0 >= grow * (0.8 if n == 0 else 0.45):
+			continue
+		var kind := 2 + h / 1000 % 2
+		var anchor := Vector2(0.5, 0.5)
+		var pos := origin + Vector2(_chunk.x * (0.2 + 0.6 * float(h / 4000 % 100) / 100.0), _chunk.y * (0.25 + 0.5 * float(h / 400000 % 100) / 100.0))
+		if row == ROWS_PER_FLOOR - 1 and n == 0:
+			kind = 0                                 # a mennyezetről lóg
+			anchor = Vector2(0.5, 0.0)
+			pos.y = origin.y + SLAB * 0.5 / S
+		elif row == 0 and n == 0 and not is_window:
+			kind = 1                                 # a padlóról kúszik fel
+			anchor = Vector2(0.5, 1.0)
+			pos.y = origin.y + _chunk.y
+		elif is_window:
+			continue
+		var sp: Sprite2D = depth.sprite(_load("res://assets/bean/creeper%d.png" % kind), S, pos.round(), Rect2(), anchor)
+		sp.flip_h = h / 7 % 2 == 0
+		sp.z_index = 3
+		nodes.append(sp)
+
+
 func _make_chunk(cx: int, cy: int) -> Array:
 	var nodes: Array = []
 	var origin := Vector2(cx * _chunk.x, -(cy + 1) * _chunk.y)       # bal felső sarok
@@ -237,6 +269,7 @@ func _make_chunk(cx: int, cy: int) -> Array:
 		nodes.append(bb)
 		if _has_sign(cx, cy):
 			_add_sign(nodes, origin + Vector2(_chunk.x * 0.5, _chunk.y * SIGN_Y), "Földszint" if story == 0 else "%d. emelet" % story)
+	_add_creepers(nodes, cx, cy, story, row, origin, is_window)
 	if is_window:
 		return nodes
 

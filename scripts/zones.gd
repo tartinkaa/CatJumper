@@ -1,9 +1,14 @@
 ## Emeletek (szintek) és szobatémák.
 ##
 ## Egy emelet 1024 px magas: alul padló, fölötte 5 sor kaparófa. Minden emelet
-## más témájú szoba; a témák körbeforognak. Új téma hozzáadása: egy új szótár
-## a THEMES listába, és a hozzá tartozó képek az assets/themes/<id>/ mappába
-## (lásd tools/art/themes.py).
+## más témájú szoba: a földszinttől a 10. emeletig tizenegy különböző, egyik
+## sem ismétlődik. Új téma hozzáadása: egy új szótár a THEMES listába, a hozzá
+## tartozó képek az assets/themes/<id>/ mappába (tools/art/themes.py és
+## themes_upper.py), a kaparófái az assets/posts/<id>/ mappába (posts.py).
+##
+## A 8. emeleti laborban félresikerült egy kísérlet: onnan nő ki az égig érő
+## paszuly (bean_layer.gd), ami a 9. és a 10. emeletet, a háztetőt és a
+## felhőket is benövi (lásd overgrowth()).
 extends RefCounted
 
 const FLOOR_HEIGHT := 1024.0
@@ -12,7 +17,8 @@ const ROW_HEIGHT := FLOOR_HEIGHT / ROWS_PER_FLOOR
 
 ## "hang": a mennyezetről lógó díszek sorszámai; "shadow": a falra vetett árnyék színe.
 ## Padlóstílusok: "planks" = hosszanti deszkák, "tiles" = sakktábla-csempe,
-## "disco" = villogó színes táncparkett.
+## "disco" = villogó színes táncparkett. A "moss" (0..1) mohát és leveleket
+## szór a padlóra (a paszuly által benőtt emeleteken).
 const THEMES := [
 	{
 		"id": "nagyi", "name": "Nagyi nappalija",
@@ -43,6 +49,42 @@ const THEMES := [
 		"pictures": 3, "decor": 2, "furniture": 2, "hang": [], "shadow": Color(0.05, 0.25, 0.2, 0.2),
 		"floor": {"style": "tiles", "size": 80.0, "tones": [Color("cfeee2"), Color("a5dcc8")], "seam": Color("7fb8a4"), "face": Color("4f8a78"), "edge": Color("f2fffa")},
 		"ceiling": Color("e4f1ed"),
+	},
+	{
+		"id": "kondi", "name": "Cica-konditerem",
+		"pictures": 3, "decor": 2, "furniture": 2, "hang": [1], "shadow": Color(0.1, 0.12, 0.2, 0.22),
+		"floor": {"style": "tiles", "size": 64.0, "tones": [Color("465266"), Color("3f4a5c")], "seam": Color("2c3442"), "face": Color("20252e"), "edge": Color("f59a3c")},
+		"ceiling": Color("dfe3e8"),
+	},
+	{
+		"id": "iskola", "name": "Cicaiskola",
+		"pictures": 3, "decor": 2, "furniture": 2, "hang": [], "shadow": Color(0.25, 0.2, 0.08, 0.2),
+		"floor": {"style": "planks", "size": 48.0, "tones": [Color("c9a064"), Color("d4ac70"), Color("be9458"), Color("dcb67c")], "seam": Color("8a6a3a"), "face": Color("6e5230"), "edge": Color("ecd09a")},
+		"ceiling": Color("efe9d8"),
+	},
+	{
+		"id": "patkany", "name": "Kísérleti patkánynevelde",
+		"pictures": 3, "decor": 2, "furniture": 2, "hang": [], "shadow": Color(0.3, 0.2, 0.05, 0.2),
+		"floor": {"style": "tiles", "size": 64.0, "tones": [Color("f6f6f2"), Color("f9c3cf")], "seam": Color("c9a0ac"), "face": Color("8a6f78"), "edge": Color("ffffff")},
+		"ceiling": Color("f6efd8"),
+	},
+	{
+		"id": "labor", "name": "Kísérleti labor",
+		"pictures": 3, "decor": 2, "furniture": 2, "hang": [], "shadow": Color(0.05, 0.15, 0.2, 0.22),
+		"floor": {"style": "tiles", "size": 96.0, "tones": [Color("b5bfc8"), Color("a8b3bd")], "seam": Color("5c6670"), "face": Color("3d6f78"), "edge": Color("f2c230"), "moss": 0.12},
+		"ceiling": Color("dfe6ea"),
+	},
+	{
+		"id": "jatszohaz", "name": "Romos játszóház",
+		"pictures": 3, "decor": 2, "furniture": 2, "hang": [0], "shadow": Color(0.1, 0.15, 0.2, 0.25),
+		"floor": {"style": "planks", "size": 64.0, "tones": [Color("9a8a6a"), Color("a8987a"), Color("8c7c5e"), Color("b3a486")], "seam": Color("4f4532"), "face": Color("4a4030"), "edge": Color("c9bd9c"), "moss": 0.45},
+		"ceiling": Color("c9cfc4"),
+	},
+	{
+		"id": "babos", "name": "Babbal benőtt lakás",
+		"pictures": 3, "decor": 2, "furniture": 2, "hang": [0], "shadow": Color(0.15, 0.2, 0.05, 0.25),
+		"floor": {"style": "planks", "size": 80.0, "tones": [Color("735030"), Color("7d5a38"), Color("694828"), Color("876242")], "seam": Color("3a2416"), "face": Color("3a2416"), "edge": Color("4db55c"), "moss": 0.8},
+		"ceiling": Color("e6dcc8"),
 	},
 ]
 
@@ -98,10 +140,38 @@ static func theme(floor_index: int) -> Dictionary:
 	return THEMES[posmod(floor_index, THEMES.size())]
 
 
+## Az égig érő paszuly ezen az emeleten nő ki a padlóból (a Kísérleti labor).
+const BEAN_STORY := 8
+
+
+## Mennyire nőtte be a paszuly a szintet (0 = semennyire, 1 = teljesen):
+## ekkora eséllyel tekeredik inda egy kaparófára, lóg le egy lapról, kúszik a
+## falra. A laborból indul és ott már mindent behálóz, a 9. és 10. emeletet
+## szinte teljesen beborítja, a háztetőn ritkul; a felhők között már maga a
+## paszuly a kaparófa.
+static func overgrowth(floor_index: int) -> float:
+	match floor_index:
+		8:
+			return 0.6
+		9:
+			return 0.8
+		10:
+			return 0.95
+		11:
+			return 0.4
+	return 0.0
+
+
 ## Melyik témában járhat robotporszívó: csak ahol tényleg takarítanak vele
 ## (lakás, konyha, múzeum). A diszkóban, a rendelőben, a háztetőn és a
 ## felhőkben nincs porszívó, a helyét kutya veszi át.
 const VACUUM_THEMES := ["nagyi", "konyha", "galeria"]
+
+## Ahol a kutya helyett a szoba saját ellensége jár (enemy.gd TYPES).
+const THEME_ENEMY := {"galeria": "thief", "patkany": "rat", "labor": "labor"}
+
+## Ezekben a szobákban egyáltalán nincs ellenség (a paszuly mindenkit elüldözött).
+const NO_ENEMY_THEMES := ["jatszohaz", "babos"]
 
 
 ## Játékmenet-esélyek emeletenként.
@@ -111,6 +181,8 @@ const VACUUM_THEMES := ["nagyi", "konyha", "galeria"]
 ##   2. emelet: csak kutya
 ##   3. emelettől: kutya és porszívó fele-fele, a 3. emeleten kevés, feljebb több
 ##   a múzeumban (Cicagaléria) kutya helyett maszkos tolvaj cica jár
+##   a patkányneveldében (7.) csak patkány, a laborban (8.) csak laboráns
+##   a romos játszóházban (9.) és a babos lakásban (10.) nincs ellenség
 ##   porszívó csak a VACUUM_THEMES szobákban, máshol a helyén is kutya
 ##   a háztetőn és fölötte ezen felül galambok (lásd level_generator.gd)
 static func rules(floor_index: int) -> Dictionary:
@@ -140,7 +212,10 @@ static func rules(floor_index: int) -> Dictionary:
 	var theme_id: String = zone_theme(f)["id"]
 	if not VACUUM_THEMES.has(theme_id):
 		dog_share = 1.0
-	var dog_kind := "thief" if theme_id == "galeria" else "dog"
+	var dog_kind: String = THEME_ENEMY.get(theme_id, "dog")
+	if NO_ENEMY_THEMES.has(theme_id):
+		on_platform = 0.0
+		on_floor = 0.0
 	return {
 		"enemy_on_platform": on_platform,
 		"enemy_on_floor": on_floor,

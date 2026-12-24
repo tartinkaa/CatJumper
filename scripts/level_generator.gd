@@ -19,11 +19,19 @@ extends Node
 const Zones := preload("res://scripts/zones.gd")
 const Pickup := preload("res://scripts/pickup.gd")
 const Enemy := preload("res://scripts/enemy.gd")
+const DiscoPad := preload("res://scripts/disco_pad.gd")
+## A paszuly indái a kaparófákon (a 8. emelettől a háztetőig, lásd Zones.overgrowth).
+const VINE_WRAP := preload("res://assets/bean/wrap.png")        # az oszlopra tekeredő inda (ismétlődik)
+const VINE_DRAPE := preload("res://assets/bean/drape.png")      # a lapról lelógó indák, 3 változat
+const VINE_DRAPE_CELL := Vector2(24, 22)
 
-const PADS := preload("res://assets/pads.png")
-const POST_BODY := preload("res://assets/post_body.png")
-const POST_BASE := preload("res://assets/post_base.png")
-const TOYS := preload("res://assets/toys.png")
+## Minden szintnek saját, a témájához illő kaparófa-készlete van
+## (assets/posts/<téma-id>/, lásd tools/art/posts.py): lapok, oszlop,
+## oszlopfej, talp és lógó játékok. Az elrendezésük minden témában azonos.
+## Ami egy témából hiányzik (pl. oszlopfej), az ott nem rajzolódik ki; ahol
+## nincs pads.png (diszkó), ott a lap a padló mintájára készül (disco_pad.gd).
+const SKIN_FILES := ["pads", "post_body", "post_top", "post_base", "toys"]
+const DISCO_TILE := 32.0                          # ekkora egy csempe a diszkólapon (rajzpixel)
 
 const SECTION_W := 960.0
 const SECTION_MARGIN := 30.0
@@ -48,6 +56,9 @@ var seed_value := 0
 var depth: Node
 var _sections := {}       # Vector2i(szakasz, emelet) -> Array[Node]
 var _collected := {}      # felvett jutifalik kulcsai
+var _skins := {}          # téma-id -> {"pads": Texture2D, ...}
+var _blink_time := 0.0    # a diszkólapok villogása (a padlóval egy ütemben, lásd floor_layer.gd)
+var _blink := 0
 
 
 func _rng(section: int, story: int, salt := 0) -> RandomNumberGenerator:
@@ -72,6 +83,27 @@ func update_around(center: Vector2, view: Vector2) -> void:
 				if is_instance_valid(n):
 					n.queue_free()
 			_sections.erase(k)
+
+
+func _process(delta: float) -> void:
+	_blink_time += delta
+	var b := int(_blink_time * 2.0)
+	if b != _blink:
+		_blink = b
+		get_tree().call_group("disco_pad", "set_blink", b)
+
+
+## A szint kaparófa-készlete (a textúrák témánként egyszer töltődnek be).
+func skin(story: int) -> Dictionary:
+	var theme: Dictionary = Zones.zone_theme(story)
+	var id: String = theme["id"]
+	if not _skins.has(id):
+		var d := {"floor": theme["floor"]}
+		for f in SKIN_FILES:
+			var path := "res://assets/posts/%s/%s.png" % [id, f]
+			d[f] = load(path) if ResourceLoader.exists(path) else null
+		_skins[id] = d
+	return _skins[id]
 
 
 # ---------------------------------------------------------------- tervezés
@@ -205,7 +237,7 @@ func _build_section(section: int, story: int) -> Array:
 
 	for i in pads.size():
 		var p: Dictionary = pads[i]
-		_add_platform(nodes, p, plan_posts(pads, i, base_y), rng.randi_range(0, PAD_COLORS - 1), rng.randi_range(0, 2))
+		_add_platform(nodes, p, plan_posts(pads, i, base_y), skin(story), rng.randi_range(0, PAD_COLORS - 1), rng.randi_range(0, 2), Zones.overgrowth(story))
 		var safe: bool = story == 0 and absf(p["x"]) < SPAWN_SAFE_X and p["row"] <= 2
 		var roll := rng.randf()
 		if not safe and p["w"] >= 260.0 and roll < float(rules["enemy_on_platform"]):
@@ -242,7 +274,9 @@ func _build_section(section: int, story: int) -> Array:
 	return nodes
 
 
-func _add_platform(nodes: Array, p: Dictionary, posts: Array, color: int, toy: int) -> void:
+## grow: mennyire nőtte be a paszuly a szintet (0..1): ekkora eséllyel
+## tekeredik inda egy oszlopra, és lóg le inda a lap aljáról.
+func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, color: int, toy: int, grow := 0.0) -> void:
 	var x: float = p["x"]
 	var y: float = p["y"]
 	var w: float = p["w"]
@@ -265,44 +299,89 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, color: int, toy: i
 	depth.world.add_child(body)
 	nodes.append(body)
 
-	# Oszlopok: a lap aljától a tartó lap tetejéig vagy a padlóig.
+	# Oszlopok: a lap aljától a tartó lap tetejéig vagy a padlóig; tetején
+	# a téma oszlopfeje, alján a talpa.
 	var u: float = px_size / POST_S
+	var post_body: Texture2D = sk["post_body"]
+	var post_base: Texture2D = sk["post_base"]
 	for post in posts:
 		var top: float = y + (PAD_H_ART - 2) * px_size
 		var length: float = float(post["bottom"]) - top
 		if length < 12.0:
 			continue
-		var art_len := maxi(4, roundi(length / u) - 4)
-		var body_sp: Sprite2D = depth.sprite(POST_BODY, POST_S, Vector2(post["x"], top), Rect2(0, 0, 18, art_len))
+		var art_len := maxi(4, roundi(length / u) - post_base.get_height() + 1)
+		var body_sp: Sprite2D = depth.sprite(post_body, POST_S, Vector2(post["x"], top), Rect2(0, 0, post_body.get_width(), art_len))
 		body_sp.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		nodes.append(body_sp)
-		var base_sp: Sprite2D = depth.sprite(POST_BASE, POST_S, Vector2(post["x"], float(post["bottom"])), Rect2(), Vector2(0.5, 1.0))
-		nodes.append(base_sp)
+		if grow > 0.0 and _chance([roundi(post["x"]), roundi(top), 91]) < grow:
+			var vine: Sprite2D = depth.sprite(VINE_WRAP, POST_S, Vector2(post["x"], top), Rect2(0, 0, VINE_WRAP.get_width(), art_len))
+			vine.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			nodes.append(vine)
+		if sk["post_top"] != null:
+			nodes.append(depth.sprite(sk["post_top"], POST_S, Vector2(post["x"], top)))
+		nodes.append(depth.sprite(post_base, POST_S, Vector2(post["x"], float(post["bottom"])), Rect2(), Vector2(0.5, 1.0)))
 
 	# A lap szeletei hátulról előre; a leghátsó sötétebb, a legelső a részletes homloklap.
 	var row_y_px := (color * PAD_WIDTHS_ART.size() + wi) * PAD_H_ART
 	var n := PAD_SLICES.size()
 	for i in n:
 		var s: float = PAD_SLICES[i]
+		var shade := lerpf(0.78, 1.0, float(i) / (n - 1))
+		if sk["pads"] == null:
+			# nincs kész kép: a lap a padló villogó csempéiből áll
+			var dp := DiscoPad.new()
+			dp.w = w_art
+			dp.tiles = maxi(1, roundi(w_art / DISCO_TILE))
+			dp.row = mini(floori(i / 3.0), 1)      # a homloklap az első csempesor oldala
+			dp.joint = i % 3 == 0
+			dp.front = i == n - 1
+			dp.back = i == 0
+			dp.shade = shade
+			dp.pad_seed = hash([roundi(x), roundi(y)])
+			dp.style = sk["floor"]
+			dp.blink = _blink
+			dp.scale = depth.art_scale(s)
+			dp.position = Vector2(x, y)
+			dp.z_index = -2
+			dp.add_to_group("disco_pad")
+			depth.layer(s).add_child(dp)
+			nodes.append(dp)
+			continue
 		var kind := 2 + (i % 2)
 		if i == 0:
 			kind = 1
 		elif i == n - 1:
 			kind = 0
 		var region := Rect2(kind * PAD_CELL_W, row_y_px, w_art, PAD_H_ART)
-		var sp: Sprite2D = depth.sprite(PADS, s, Vector2(x, y), region)
+		var sp: Sprite2D = depth.sprite(sk["pads"], s, Vector2(x, y), region)
 		sp.z_index = -2
-		var shade := lerpf(0.78, 1.0, float(i) / (n - 1))
 		sp.modulate = Color(shade, shade, shade)
 		nodes.append(sp)
 
+	# A paszuly indái lelógnak a lap aljáról (a játék felőli végét szabadon hagyva).
+	if grow > 0.0:
+		var slots := maxi(1, floori((w - 120.0) / 90.0))
+		for k in slots:
+			if _chance([roundi(x), roundi(y), k, 57]) >= grow * 0.75:
+				continue
+			var dx := x - w * 0.5 + 34.0 + k * 90.0 + _chance([roundi(x), roundi(y), k, 58]) * 30.0
+			var cell := absi(hash([roundi(x), roundi(y), k, 59])) % 3
+			var dr: Sprite2D = depth.sprite(VINE_DRAPE, 1.0, Vector2(roundf(dx), y + (PAD_H_ART - 2) * px_size), Rect2(cell * VINE_DRAPE_CELL.x, 0, VINE_DRAPE_CELL.x, VINE_DRAPE_CELL.y))
+			dr.z_index = -1
+			nodes.append(dr)
+
 	# Lógó játék a homloklapon.
-	var toy_sp: Sprite2D = depth.sprite(TOYS, 1.0, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size), Rect2(toy * 11, 0, 11, 22))
+	var toy_sp: Sprite2D = depth.sprite(sk["toys"], 1.0, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size), Rect2(toy * 11, 0, 11, 22))
 	toy_sp.z_index = -1
 	nodes.append(toy_sp)
 
 
-## A szint szabályai szerint: kutya (a múzeumban tolvaj cica) vagy porszívó.
+## 0 és 1 közötti, a megadott értékektől függő (mindig ugyanaz) véletlenszám.
+func _chance(key: Array) -> float:
+	return float(absi(hash([seed_value] + key)) % 10000) / 10000.0
+
+
+## A szint szabályai szerint: kutya (vagy a szoba saját ellensége) vagy porszívó.
 func _enemy_kind(rules: Dictionary, rng: RandomNumberGenerator) -> String:
 	return String(rules["dog_kind"]) if rng.randf() < float(rules["dog_share"]) else "vacuum"
 

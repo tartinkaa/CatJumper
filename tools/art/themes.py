@@ -9,6 +9,7 @@ A játék a scripts/zones.gd THEMES listája alapján tölti be őket.
 import math
 import random
 import numpy as np
+from PIL import Image
 from px import Canvas, Ramp, rgb, scaled
 import px as pxmod
 import env
@@ -1833,6 +1834,8 @@ THEMES = {'nagyi': nagyi, 'konyha': konyha, 'disco': disco, 'galeria': galeria, 
 # A játékban a zones.gd "hang" listája mondja meg, melyik dísz lóg; a kamera
 # is ott van, de az a fal és a mennyezet sarkába van szerelve, ezért közeli árnyékot kap.
 FAR_HANGING = {('disco', 0)}
+# (téma, fajta, sorszám): a falba süllyedő dolgok (pl. lehullott vakolat), amelyek nem vetnek árnyékot
+FLAT = set()
 
 
 def build_all():
@@ -1855,6 +1858,9 @@ def build_all():
                     kind = {'pic': 'pic', 'decor': 'decor', 'furn': 'furn'}[key]
                     if (tid, i) in FAR_HANGING and key == 'decor':
                         kind = 'hang'
-                    files[f'{key}{i}_sh.png'] = shadows.wall_shadow(cv.image(), kind)
+                    sh = shadows.wall_shadow(cv.image(), kind)
+                    if (tid, key, i) in FLAT:
+                        sh = Image.new('RGBA', sh.size, (255, 255, 255, 0))
+                    files[f'{key}{i}_sh.png'] = sh
         out[tid] = files
     return out

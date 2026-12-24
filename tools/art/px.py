@@ -30,6 +30,43 @@ class Ramp:
         return len(self.t)
 
 
+class RampScope:
+    """Egy modul saját körvonalszínei, hogy ne írják felül a többi rajzét.
+
+    A Ramp.registry közös: ha két modul ugyanazt a tónust (pl. a fehéret) más
+    körvonalszínnel használja, az utoljára létrehozott skála nyer, és a másik
+    modul rajzainak körvonala is megváltozna. Az újabb modulok ezért így
+    használják:
+
+        _scope = RampScope()      # a modul elején, a skálák létrehozása előtt
+        ... skálák, rajzolók ...
+        _scope.close()            # a modul végén: a saját skálák félretéve
+
+        def build_all():
+            with _scope:          # rajzolás közben a saját skálák érvényesek
+                ...
+    """
+
+    def __init__(self):
+        self._outer = dict(Ramp.registry)
+        self._own = {}
+        self._saved = {}
+
+    def close(self):
+        self._own = {k: v for k, v in Ramp.registry.items() if self._outer.get(k) != v}
+        Ramp.registry.clear()
+        Ramp.registry.update(self._outer)
+
+    def __enter__(self):
+        self._saved = dict(Ramp.registry)
+        Ramp.registry.update(self._own)
+        return self
+
+    def __exit__(self, *exc):
+        Ramp.registry.clear()
+        Ramp.registry.update(self._saved)
+
+
 LIGHT = (-0.42, -0.72, 0.55)   # fény balról-fentről
 
 # Felbontásszorzó: K = 2 esetén a vászon ugyanazokkal a koordinátákkal
