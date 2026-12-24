@@ -15,6 +15,7 @@ import numpy as np
 from px import Canvas, Ramp, RampScope, rgb
 import env
 import bean as B
+import chalk
 import themes as T
 from themes import bevel, framed, text, text_w, fish, heart, cat_face, glow, baseboard
 from themes import GOLD, DARKWOOD, STEEL, WHITE, BLACK, GINGER, CREAMFUR, GREYCAT, RED, BLUE, GREEN, PINK, YELLOW, INK
@@ -462,39 +463,6 @@ def iskola_window():
     return c
 
 
-def iskola_board():
-    """Zöld iskolai tábla krétával: számtan halakkal és egy cicarajz."""
-    c = Canvas(52, 36)
-    bevel(c, 0, 1, 52, 31, WOOD)
-    brd = c.rect(2, 3, 50, 29)
-    L = 0.5 + 0.25 * np.sin(c.X * 0.35 + c.Y * 0.2) + 0.1 * np.cos(c.Y * 0.9)
-    c.tone(brd, L, CHALK, (0.3, 0.52, 0.72))
-    c.fill(c.inner(brd, ((0, -1), (-1, 0))), CHALK.line)
-    ck = (244, 244, 236, 255)
-    ck2 = (244, 244, 236, 150)
-    # 1 hal + 1 hal = 2 hal
-    fish(c, 5, 9, 6, ck); text(c, 12.5, 7, '+', ck); fish(c, 17, 9, 6, ck); text(c, 24.5, 7, '=', ck); text(c, 28.5, 7, '2', rgb('#ffe27a'))
-    fish(c, 33, 9, 6, rgb('#ffe27a'))
-    text(c, 5, 15, 'A B C', ck)
-    text(c, 5, 21.5, 'M I A U', rgb('#f7a8b8'))
-    # krétával rajzolt cica
-    hx, hy = 41, 20
-    for a in np.arange(0, 2 * math.pi, 0.12):
-        c.dot(hx + math.cos(a) * 4.6, hy + math.sin(a) * 4.0, ck)
-    c.polyline([(hx - 4.2, hy - 1.5), (hx - 3.8, hy - 6.5), (hx - 1, hy - 3.8)], ck); c.polyline([(hx + 4.2, hy - 1.5), (hx + 3.8, hy - 6.5), (hx + 1, hy - 3.8)], ck)
-    c.dot(hx - 1.5, hy - 0.5, ck); c.dot(hx + 1.5, hy - 0.5, ck); c.dot(hx, hy + 1, rgb('#f7a8b8'))
-    c.line(hx - 1.2, hy + 2, hx, hy + 2.6, ck); c.line(hx, hy + 2.6, hx + 1.2, hy + 2, ck)
-    c.line(hx - 6, hy + 0.5, hx - 3, hy + 1, ck2); c.line(hx + 6, hy + 0.5, hx + 3, hy + 1, ck2)
-    for (sx, sy, sw) in ((8, 26, 12), (30, 13, 6)):                    # letörölt krétanyom
-        c.fill(c.rect(sx, sy, sx + sw, sy + 1.5), (244, 244, 236, 40))
-    # krétatartó
-    bevel(c, 3, 31, 49, 34, WOOD)
-    c.fill(c.rect(8, 30, 12, 31), WHITE[3]); c.fill(c.rect(14, 30, 17, 31), rgb('#f7a8b8')); c.fill(c.rect(19, 30, 21.5, 31), rgb('#ffe27a'))
-    sp = c.rect(38, 28.5, 45, 31)
-    c.fill(sp, rgb('#f2c230')); c.hl(38, 45, 28.5, rgb('#fbe27a')); c.fill(c.rect(38, 30, 45, 31), rgb('#3f8038'))
-    return c
-
-
 def iskola_abc():
     """Ábécés tábla: M, mint macska."""
     c, (x0, y0, x1, y1) = poster(28, 38, '#fbf7ea', border='#c8323c', curl=False)
@@ -669,7 +637,7 @@ def iskola_shelf():
 
 def iskola():
     return {'wall': iskola_wall, 'baseboard': lambda: baseboard(WOOD), 'window': iskola_window,
-            'pic': [iskola_board, iskola_abc, iskola_timetable],
+            'pic': [chalk.small_board, iskola_abc, iskola_timetable], 'board': chalk.boards(),
             'decor': [iskola_clock, iskola_hooks], 'furn': [iskola_desk, iskola_shelf]}
 
 

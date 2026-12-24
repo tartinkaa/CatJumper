@@ -3,7 +3,8 @@ fali díszekkel és bútorokkal.
 
 Egy téma képei az assets/themes/<id>/ mappába kerülnek:
   wall.png (32x32, csempézhető), baseboard.png (32x12), window.png (96x128),
-  pic0..2.png, decor0..1.png (fali vagy mennyezeti dísz), furn0..1.png (padlón álló bútor).
+  pic0..2.png, decor0..1.png (fali vagy mennyezeti dísz), furn0..1.png (padlón álló bútor),
+  board0..n.png (nagy falitábla, csak ahol a zones.gd-ben van "boards").
 A játék a scripts/zones.gd THEMES listája alapján tölti be őket.
 """
 import math
@@ -1851,11 +1852,11 @@ def build_all():
         # képpontokból álljanak. A fal, a lábazat és az ablak marad 1x.
         # Mindegyik tárgy mellé valósághű árnyékkép is készül (<név>_sh.png).
         with scaled(OBJECT_SCALE):
-            for key in ('pic', 'decor', 'furn'):
-                for i, make in enumerate(t[key]):
+            for key in ('pic', 'decor', 'furn', 'board'):
+                for i, make in enumerate(t.get(key, [])):
                     cv = make()
                     files[f'{key}{i}.png'] = cv
-                    kind = {'pic': 'pic', 'decor': 'decor', 'furn': 'furn'}[key]
+                    kind = {'pic': 'pic', 'decor': 'decor', 'furn': 'furn', 'board': 'pic'}[key]
                     if (tid, i) in FAR_HANGING and key == 'decor':
                         kind = 'hang'
                     sh = shadows.wall_shadow(cv.image(), kind)
