@@ -46,7 +46,8 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
 - **Háztető:** a 10. emelet fölött a háztető jön (cseréptető, kémények, antennák, víztartály,
   ruhaszárító, körben a szomszéd házak teteje). A tető fölött felhőszintek következnek, amíg nincsenek
   újabb zónák. Itt új ellenség repked: a galamb (1 szívet sebez). A tető helye: `zones.gd` `ROOF_STORY`.
-- Cini mindig a lapok és padlók előtt látszik. Ha az ugrás tetején már csak kevés hiányzik egy lap
+- Cini, az ellenségek és a jutifalik nem a lapok és padlók legszélén, hanem két réteggel beljebb állnak.
+  Ugrás és esés közben Cini mindennek az elejére kerül, így a lapok előtt ugrik át. Ha az ugrás tetején már csak kevés hiányzik egy lap
   tetejéig, felkapaszkodik rá.
 
 Asztali gépen egérkattintással vagy a Szóköz billentyűvel lehet koppintani.
@@ -84,12 +85,14 @@ látszanak, a képernyő közepe az enyészpont.
 | 0.78 | padlón álló bútorok |
 | 0.80 | fali polcok és díszek, mennyezetről lógó tükörgömb |
 | 0.86 | az égig érő paszuly szárai (a 8. emelettől fölfelé) |
-| 0.75 – 1.00 | az emeletek padlója 14 szeletben (felülről a burkolat, alulról a mennyezet látszik) |
-| 0.92 – 1.00 | a kaparófák lapjai 7 szeletben (látszik a tetejük, aljuk, oldaluk) |
-| 0.96 | a kaparófák oszlopai |
+| 0.75 – 1.03 | az emeletek padlója 15 szeletben (felülről a burkolat, alulról a mennyezet látszik) |
+| 0.95 – 1.03 | a kaparófák lapjai 7 szeletben (látszik a tetejük, aljuk, oldaluk) |
+| 0.99 | a kaparófák oszlopai |
 | 1.00 | játéksík: cica, ellenségek, jutifalik, egerek |
 
-Semmi sincs 1.00-nál közelebb, ezért a cica soha nem kerül platform vagy padló mögé.
+A lapok és a padlók két legelső szelete a játéksík előtt van, ezért a szereplők láthatóan beljebb állnak.
+Cini rajza saját `CanvasLayer`-en van: talajon a játéksíkkal egy mélységben, a levegőben minden lap és
+padló előtt (`cat.gd`, `LAYER_STANDING` és `LAYER_AIRBORNE`).
 
 A sprite-okat a réteg arányával visszaosztjuk (`depth.gd`), így a képernyőn minden
 rajzpixel egyforma méretű: 1 rajzpixel = 2 képernyőpixel a 720 széles alapnál.

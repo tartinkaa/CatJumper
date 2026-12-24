@@ -79,7 +79,6 @@ func _ready() -> void:
 
 	cat = Cat.new()
 	cat.position = Vector2(0, -2)
-	cat.z_index = 20            # Cini mindig minden platform és padló előtt látszik
 	cat.died.connect(_on_cat_died)
 	cat.action_failed.connect(_on_action_failed)
 	world.add_child(cat)

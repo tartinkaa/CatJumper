@@ -1,6 +1,6 @@
 ## Egy emelet padlójának egy mélységi szelete.
 ## A födém felső fele a padló mintája (felülről látszik), az alsó fele az
-## alatta lévő szoba mennyezete (alulról látszik). A legelső szelet (1.0) a
+## alatta lévő szoba mennyezete (alulról látszik). A legelső szelet a
 ## födém homloklapja. A burkolat illesztései minden szeletben ugyanazon a
 ## világ-x-en vannak, ezért az enyészpont felé futnak össze.
 extends Node2D
@@ -8,6 +8,7 @@ extends Node2D
 const THICKNESS := 36.0              # a födém vastagsága (világ-px)
 const CLOUD := preload("res://assets/roof/cloud_floor.png")
 const CLOUD_SURFACE := 8.0           # a felhőkép ennyiedik sora a járószint (rajzpixel)
+const CLOUD_FRONT_SURFACE := 3.0     # a szereplők előtti szeleteken; így csak a talpuk süpped a felhőbe
 ## Moha és levelek színei a benőtt padlókon (a stílus "moss" értéke adja a sűrűséget).
 const MOSS_TONES := [Color("3f5a2a"), Color("587a36"), Color("779a48"), Color("4db55c"), Color("2f8f47")]
 
@@ -61,7 +62,8 @@ func _draw() -> void:
 		var shift := float((index * 37) % int(cw))
 		var n := ceilf(wdt / (cw * u)) + 1.0
 		var tint := Color(0.78, 0.87, 0.97).lerp(Color.WHITE, clampf((shade - 0.72) / 0.28, 0.0, 1.0))
-		draw_texture_rect_region(CLOUD, Rect2(x0, -CLOUD_SURFACE * u, n * cw * u, ch * u), Rect2(shift, 0, n * cw, ch), tint)
+		var surface := CLOUD_SURFACE if s < 1.0 else CLOUD_FRONT_SURFACE
+		draw_texture_rect_region(CLOUD, Rect2(x0, -surface * u, n * cw * u, ch * u), Rect2(shift, 0, n * cw, ch), tint)
 		return
 
 	if front:

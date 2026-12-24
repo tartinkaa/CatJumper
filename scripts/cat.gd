@@ -38,6 +38,10 @@ const WALK_FRAMES := 6
 const FRAME_RISE := 6
 const FRAME_FALL := 7
 
+# --- Rétegek (lásd depth.gd): a játéksík a 0., a lapok és padlók homlokéle a 26. ---
+const LAYER_STANDING := 1       # az ellenségek előtt, de a lap két elülső szelete mögött
+const LAYER_AIRBORNE := 500     # minden platform és padló előtt (a kijelző a 3000.)
+
 var dir := 1
 var energy := MAX_ENERGY
 var hearts := MAX_HEARTS
@@ -45,6 +49,8 @@ var next_is_jump := true
 var invuln := 0.0
 var alive := true
 var walk_phase := 0.0
+var _layer: CanvasLayer         # Cini rajza saját rétegen van, hogy ugráskor előre kerülhessen
+var _visual: Node2D
 var _sprite: Sprite2D
 var _zzz: Sprite2D
 var _shape: CollisionShape2D
@@ -63,6 +69,14 @@ func _ready() -> void:
 	_shape.position = Vector2(0, -24)
 	add_child(_shape)
 
+	_layer = CanvasLayer.new()
+	_layer.layer = LAYER_STANDING
+	_layer.follow_viewport_enabled = true
+	add_child(_layer)
+	_visual = Node2D.new()
+	_visual.position = global_position
+	_layer.add_child(_visual)
+
 	_sprite = Sprite2D.new()
 	_sprite.texture = SHEET
 	_sprite.hframes = 8
@@ -70,7 +84,7 @@ func _ready() -> void:
 	_sprite.centered = false
 	_sprite.offset = Vector2(-FRAME_SIZE.x * 0.5, -FEET_ROW)
 	_sprite.scale = Vector2(2, 2)
-	add_child(_sprite)
+	_visual.add_child(_sprite)
 
 	_zzz = Sprite2D.new()
 	_zzz.texture = ICONS
@@ -78,7 +92,7 @@ func _ready() -> void:
 	_zzz.region_rect = Rect2(35, 3, 12, 6)
 	_zzz.scale = Vector2(2, 2)
 	_zzz.visible = false
-	add_child(_zzz)
+	_visual.add_child(_zzz)
 
 
 func tap() -> void:
@@ -185,6 +199,9 @@ func _ledge_help() -> void:
 
 
 func _update_sprite() -> void:
+	# a levegőben mindennek az elején, talajt fogva a lap széle mögött
+	_layer.layer = LAYER_STANDING if is_on_floor() else LAYER_AIRBORNE
+	_visual.position = global_position
 	var tired := is_tired() or not alive
 	var col := int(walk_phase) % WALK_FRAMES
 	if not is_on_floor():

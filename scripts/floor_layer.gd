@@ -1,5 +1,6 @@
-## Emeleti padlók: minden emelet alján egy födém, a faltól (0.75) a játéksíkig
-## (1.0) sorakozó szeletekből. A födémre rá lehet állni; a földszint fölötti
+## Emeleti padlók: minden emelet alján egy födém, a faltól (0.75) a kaparófák
+## homlokéléig (1.026) sorakozó szeletekből. A játéksík (1.0) előtt két szelet
+## van, így a szereplők itt sem a padló legszélén járnak. A födémre rá lehet állni; a földszint fölötti
 ## emeleteken alulról át lehet ugrani rajta, ahogy a kaparófákon is.
 extends Node
 
@@ -8,7 +9,8 @@ const FloorSlice := preload("res://scripts/floor_slice.gd")
 
 const S_BACK := 0.75
 const STEP := 0.02
-const SLICES := 13                    # 0.75 … 0.99, plusz a homloklap 1.0-n
+const S_FRONT := 1.026                # a homloklap (egy síkban a kaparófákéval)
+const SLICES := 14                    # 0.75 … 1.01, plusz a homloklap
 const KEEP_RANGE := 1700.0            # ennél távolabbi emeletek padlója nem létezik
 
 var depth: Node
@@ -71,7 +73,7 @@ func _make_floor(f: int) -> Dictionary:
 
 	var slices: Array = []
 	for i in SLICES + 1:
-		var s := S_BACK + i * STEP if i < SLICES else 1.0
+		var s := S_BACK + i * STEP if i < SLICES else S_FRONT
 		var sl := FloorSlice.new()
 		sl.s = s
 		sl.index = i
