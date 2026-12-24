@@ -11,9 +11,10 @@
 ## - minden szakaszban van egy főtorony, amely a padlótól a legfelső sorig ér,
 ##   így mindig fel lehet jutni a következő emeletre.
 ##
-## A lapok a játéksíktól (1.0) hátrafelé nyúlnak (lásd depth.gd): elöl a
-## részletes homloklap, mögötte a tető, az alj és az oldal szeletei. Cini és
-## minden szereplő a játéksíkon van, tehát mindig a lapok előtt látszik.
+## A lapok közrefogják a játéksíkot (1.0, lásd depth.gd): elöl a részletes
+## homloklap, mögötte a tető, az alj és az oldal szeletei. Cini, az ellenségek
+## és a jutifalik a játéksíkon vannak, vagyis a homlokélnél két szelettel
+## beljebb állnak a lapon. Ugrás közben Cini mindennek az elejére kerül (cat.gd).
 extends Node
 
 const Zones := preload("res://scripts/zones.gd")
@@ -46,8 +47,9 @@ const PAD_WIDTHS_ART := [110, 130, 150, 180, 220] # rajzpixel; a világban a ké
 const PAD_H_ART := 12
 const PAD_CELL_W := 224
 const PAD_COLORS := 3
-const PAD_SLICES := [0.922, 0.935, 0.948, 0.961, 0.974, 0.987, 1.0]
-const POST_S := 0.961                             # az oszlopok a lap mélységének közepén állnak
+const PAD_SLICES := [0.948, 0.961, 0.974, 0.987, 1.0, 1.013, 1.026]   # a játéksík (1.0) előtt két szelet
+const PAD_FRONT := 1.026                          # a homloklap mélysége; a lapról lógó dolgok is itt vannak
+const POST_S := 0.987                             # az oszlopok a lap mélységének közepén állnak
 const PIGEON_RANGE := 230.0                       # a galamb ennyit repül jobbra-balra a helyétől
 const PIGEON_DROP := 34.0                         # a két lapsor közti sáv közepéhez képest ennyivel lejjebb repül
 const SPAWN_SAFE_X := 520.0                       # a kezdőhely körül nincs ellenség
@@ -366,12 +368,12 @@ func _add_platform(nodes: Array, p: Dictionary, posts: Array, sk: Dictionary, co
 				continue
 			var dx := x - w * 0.5 + 34.0 + k * 90.0 + _chance([roundi(x), roundi(y), k, 58]) * 30.0
 			var cell := absi(hash([roundi(x), roundi(y), k, 59])) % 3
-			var dr: Sprite2D = depth.sprite(VINE_DRAPE, 1.0, Vector2(roundf(dx), y + (PAD_H_ART - 2) * px_size), Rect2(cell * VINE_DRAPE_CELL.x, 0, VINE_DRAPE_CELL.x, VINE_DRAPE_CELL.y))
+			var dr: Sprite2D = depth.sprite(VINE_DRAPE, PAD_FRONT, Vector2(roundf(dx), y + (PAD_H_ART - 2) * px_size / PAD_FRONT), Rect2(cell * VINE_DRAPE_CELL.x, 0, VINE_DRAPE_CELL.x, VINE_DRAPE_CELL.y))
 			dr.z_index = -1
 			nodes.append(dr)
 
 	# Lógó játék a homloklapon.
-	var toy_sp: Sprite2D = depth.sprite(sk["toys"], 1.0, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size), Rect2(toy * 11, 0, 11, 22))
+	var toy_sp: Sprite2D = depth.sprite(sk["toys"], PAD_FRONT, Vector2(x + w * 0.5 - 22.0, y + (PAD_H_ART - 1) * px_size / PAD_FRONT), Rect2(toy * 11, 0, 11, 22))
 	toy_sp.z_index = -1
 	nodes.append(toy_sp)
 
