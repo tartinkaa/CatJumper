@@ -142,6 +142,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not pressed:
 		return
 	get_viewport().set_input_as_handled()
+	if event is InputEventScreenTouch and hud.test_button_hit(event.position):
+		Cat.infinite_energy = not Cat.infinite_energy
+		return
 	if not started:
 		started = true
 		hud.started = true

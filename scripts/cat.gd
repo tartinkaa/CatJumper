@@ -24,6 +24,9 @@ const AIR_JUMP_COST := 9.0      # ugrás a levegőben (drágább)
 const TURN_COST := 2.0          # irányváltás a földön
 const AIR_TURN_COST := 3.0      # irányváltás a levegőben
 
+## Teszt mód: az energia nem fogy. Statikus, hogy az újrakezdés után is megmaradjon.
+static var infinite_energy := false
+
 # --- Életek ---
 const MAX_HEARTS := 9
 const HURT_INVULN := 1.6
@@ -85,16 +88,21 @@ func tap() -> void:
 		if energy < cost:
 			action_failed.emit("jump")
 			return
-		energy -= cost
+		_spend(cost)
 		velocity.y = -JUMP_VELOCITY
 	else:
 		var cost := TURN_COST if on_floor else AIR_TURN_COST
 		if energy < cost:
 			action_failed.emit("turn")
 			return
-		energy -= cost
+		_spend(cost)
 		dir = -dir
 	next_is_jump = not next_is_jump
+
+
+func _spend(amount: float) -> void:
+	if not infinite_energy:
+		energy = maxf(0.0, energy - amount)
 
 
 func add_energy(amount: float) -> void:
@@ -125,7 +133,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		_update_sprite()
 		return
-	energy = maxf(0.0, energy - DRAIN_PER_SEC * delta)
+	_spend(DRAIN_PER_SEC * delta)
 	invuln = maxf(0.0, invuln - delta)
 	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 	velocity.x = dir * WALK_SPEED
