@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chvw5lsuxcrsl"
-path="res://.godot/imported/creeper3.png-83578b4e57003d025da3a6238226204a.ctex"
+uid="uid://bin4olnb6q54q"
+path="res://.godot/imported/stem.png-abb97abdc18380827fa080406d15ed8a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/bean/creeper3.png"
-dest_files=["res://.godot/imported/creeper3.png-83578b4e57003d025da3a6238226204a.ctex"]
+source_file="res://assets/bean/stem.png"
+dest_files=["res://.godot/imported/stem.png-abb97abdc18380827fa080406d15ed8a.ctex"]
 
 [params]
 

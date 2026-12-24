@@ -1,8 +1,9 @@
 ## A paszuly egy járható levele (a háztetőn és fölötte, a kaparófák helyett).
 ##
-## A járószint a levél vastag főere, ez egyenes; az előtte lévő fél a néző felé
-## hajlik, a mögötte lévő fél mélységi szeletekből áll (lásd depth.gd), így a
-## kamera magasságától függően a levél teteje vagy a fonákja látszik.
+## A járószint a levél főere, ez egyenes; az előtte lévő fél a néző felé hajlik,
+## a mögötte lévő fél mélységi szeletekből áll (lásd depth.gd), amelyek hátrafelé
+## egyre följebb vannak, így a levél felülről-oldalról nézve kereknek látszik.
+## Egy levél egy, két vagy három levélkéből áll, többféle formában és színben.
 ## Képek: assets/bean/ (tools/art/bean_pads.py).
 ##
 ## Ha Cini ráugrik, a levél rugózik egyet. Ez csak látvány: az ütközőteste nem
@@ -15,17 +16,20 @@ const PETIOLE := preload("res://assets/bean/petiole.png")
 const EXTRA := preload("res://assets/bean/leaf_extra.png")
 
 const WIDTHS_ART := [110, 130, 150, 180, 220]     # rajzpixel; a bean_plan.gd LEAF_WIDTHS fele
-const COLORS := 3
-const EXTRAS := 3
+const COLORS := 4                    # zöld, sárgászöld, kékeszöld, lila erű
+const SHAPES := 3                    # szélességenként három forma (kerek, szív, több levélke, megrágott)
+const EXTRAS := 5                    # katica, hüvely, virág, csiga, hernyó
 const CELL_W := 224
-const FRONT_H := 30
-const SURFACE := 4                   # a homlokkép ennyiedik sora a járószint
-const BACK_H := 8
-const BACK_SLICES := 6
-const BACK_STEP := 0.016             # két hátsó szelet mélységkülönbsége
+const FRONT_H := 34
+const SURFACE := 2                   # a homlokkép ennyiedik sora a járószint
+const BACK_H := 10
+const BACK_SLICES := 7
+const BACK_STEP := 0.011             # két hátsó szelet mélységkülönbsége
+const BACK_TILT := 2.0               # egy hátsó szelet ennyi rajzpixellel van följebb az előtte lévőnél
 const PETIOLE_STEP := 0.02           # a levélnyél ennyivel van a homlokkép mögött
 const PETIOLE_ROOT := Vector2(4, 23) # a levélnyél töve a képen: ez kerül a szár közepére
 const EXTRA_CELL := 22.0
+const EXTRA_DROP := [6.0, 22.0, 22.0, -30.0, -30.0]   # a díszek helye a járószinthez képest (a csiga és a hernyó a levélen ül)
 
 const SPRING := 220.0
 const DAMPING := 9.0
@@ -35,7 +39,8 @@ var depth: Node
 var leaf: Dictionary                 # a bean_plan.gd leaves() egy eleme
 var front_s := 1.0                   # a homlokkép mélysége (ugyanott, ahol a kaparófák homloklapja)
 var color := 0
-var extra := -1                      # dísz: -1 = nincs, 0 = katica, 1 = hüvely, 2 = virág
+var form := 0                        # a levél formája (SHAPES féle)
+var extra := -1                      # dísz a levélen (EXTRAS féle), -1 = nincs
 var _parts: Array[Sprite2D] = []
 var _rest: PackedFloat32Array = []   # a képek nyugalmi y-ja
 var _dip := 0.0
@@ -61,12 +66,12 @@ func _ready() -> void:
 
 	# hátulról előre: a hátsó szeletek, a levélnyél, a homlokkép, a dísz
 	var art_w: int = WIDTHS_ART[wi]
-	var row := color * WIDTHS_ART.size() + wi
+	var row := (color * SHAPES + form) * WIDTHS_ART.size() + wi
 	for j in range(BACK_SLICES - 1, -1, -1):
 		var region := Rect2(j * CELL_W, row * BACK_H, art_w, BACK_H)
 		var back: Sprite2D = depth.sprite(BACK, front_s - BACK_STEP * (j + 1), position, region)
-		back.offset.y = -1.0
-		var shade := lerpf(1.0, 0.86, float(j) / (BACK_SLICES - 1))
+		back.offset.y = -1.0 - BACK_TILT * (j + 1)
+		var shade := lerpf(1.0, 0.9, float(j) / (BACK_SLICES - 1))
 		back.modulate = Color(shade, shade, shade)
 		_add(back, side)
 	var stalk: Sprite2D = depth.sprite(PETIOLE, front_s - PETIOLE_STEP, Vector2(leaf["stem"], position.y))
@@ -76,7 +81,7 @@ func _ready() -> void:
 	front.offset.y = -SURFACE
 	_add(front, side)
 	if extra >= 0:
-		var pos := position + Vector2(side * w * 0.12, 16.0 if extra > 0 else 2.0)
+		var pos := position + Vector2(side * w * 0.12, EXTRA_DROP[extra])
 		_add(depth.sprite(EXTRA, front_s, pos, Rect2(extra * EXTRA_CELL, 0, EXTRA_CELL, EXTRA_CELL)), side)
 	set_physics_process(false)
 

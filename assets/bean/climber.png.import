@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://clgtowgip2hen"
-path="res://.godot/imported/creeper0.png-892eaf7d0f55b7ab68bf77bbe83575b2.ctex"
+uid="uid://dag43fiw2ywd4"
+path="res://.godot/imported/climber.png-eeece83cb75c3334bad92d26000df71f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/bean/creeper0.png"
-dest_files=["res://.godot/imported/creeper0.png-892eaf7d0f55b7ab68bf77bbe83575b2.ctex"]
+source_file="res://assets/bean/climber.png"
+dest_files=["res://.godot/imported/climber.png-eeece83cb75c3334bad92d26000df71f.ctex"]
 
 [params]
 

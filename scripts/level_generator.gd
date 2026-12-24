@@ -26,7 +26,10 @@ const DiscoPad := preload("res://scripts/disco_pad.gd")
 const BeanPlan := preload("res://scripts/bean_plan.gd")
 const BeanLeaf := preload("res://scripts/bean_leaf.gd")
 const BeanShoot := preload("res://scripts/bean_shoot.gd")
+const FloorLayer := preload("res://scripts/floor_layer.gd")
 const SHOOT_BASE := preload("res://assets/bean/shoot_base.png")
+const CLOUD_HOLE := preload("res://assets/bean/cloud_hole_small.png")
+const CLOUD_HOLE_DROP := 5.0                      # a felszakadt felhő képe ennyi rajzpixellel lóg a járószint alá
 ## A paszuly indái a kaparófákon (a 8. emelettől a 10-ig, lásd Zones.overgrowth).
 const VINE_WRAP := preload("res://assets/bean/wrap.png")        # az oszlopra tekeredő inda (ismétlődik)
 const VINE_DRAPE := preload("res://assets/bean/drape.png")      # a lapról lelógó indák, 3 változat
@@ -305,21 +308,32 @@ func _plants(section: int, story: int) -> Array:
 func _build_bean(nodes: Array, section: int, story: int, rules: Dictionary, rng: RandomNumberGenerator) -> void:
 	for plant in _plants(section, story):
 		if BeanPlan.is_shoot(plant):
+			var floor_y := Zones.floor_y(story)
+			var root := Vector2(bean_plan.plant_x(plant, floor_y), floor_y)
 			var shoot := BeanShoot.new()
 			shoot.plan = bean_plan
 			shoot.plant = plant
-			shoot.story = story
+			shoot.y_bottom = floor_y
+			shoot.y_top = Zones.floor_y(story + 1)
+			shoot.root_y = Zones.floor_y(Zones.ROOF_STORY)
 			shoot.s = POST_S
 			shoot.px = depth.PX
 			shoot.z_index = -3
 			depth.layer(POST_S).add_child(shoot)
 			nodes.append(shoot)
 			if story == Zones.ROOF_STORY:
-				var root := Vector2(bean_plan.plant_x(plant, Zones.floor_y(story)), Zones.floor_y(story))
+				# a laborból felnőtt hajtás itt töri át a háztetőt
 				nodes.append(depth.sprite(SHOOT_BASE, POST_S, root, Rect2(), Vector2(0.5, 1.0)))
+			else:
+				# a felhőt is áttöri: a szelete elé kerülnek a feltolt pamacsok
+				var cs := FloorLayer.S_BACK + ceilf((POST_S - FloorLayer.S_BACK) / FloorLayer.STEP - 0.001) * FloorLayer.STEP
+				var puff: Sprite2D = depth.sprite(CLOUD_HOLE, cs, root + Vector2(0, CLOUD_HOLE_DROP * depth.PX / cs), Rect2(), Vector2(0.5, 1.0))
+				puff.z_index = 6
+				nodes.append(puff)
 		var leaves := bean_plan.leaves(plant, story)
 		var enemy_row := -9
 		var color := 0
+		var shape := 0
 		for i in leaves.size():
 			var l: Dictionary = leaves[i]
 			var leaf := BeanLeaf.new()
@@ -328,7 +342,9 @@ func _build_bean(nodes: Array, section: int, story: int, rules: Dictionary, rng:
 			leaf.front_s = PAD_SLICES[-1]
 			if not l["pair"]:
 				color = rng.randi_range(0, BeanLeaf.COLORS - 1)      # egy levélpár két fele egyforma
+				shape = rng.randi_range(0, BeanLeaf.SHAPES - 1)
 			leaf.color = color
+			leaf.form = shape
 			leaf.extra = rng.randi_range(0, BeanLeaf.EXTRAS - 1) if rng.randf() < LEAF_EXTRA_CHANCE else -1
 			depth.world.add_child(leaf)
 			nodes.append(leaf)

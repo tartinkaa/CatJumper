@@ -966,8 +966,8 @@ def labor_window():
         band = c.poly([(ax, ay - 4), (bx, by - 4), (bx, by + 4), (ax, ay + 4)]) & c.rect(x0, y0, x1, y1)
         hazard(c, band, ax, ay, period=10.0, slope=-0.4)
         c.fill(c.edge_of(band, ((0, -1), (0, 1))), rgb('#24262c'))
-    # a sarokban már bekúszott egy inda
-    B.vine(c, [(x1 + 3, y0 - 4), (x1 - 6, y0 + 6), (x1 - 12, y0 + 20), (x1 - 7, y0 + 34)], 1.6, 0.8)
+    # a sarokban már bekúszott egy inda (a fölötte futó indáról: a tömb felső szélén, 72-nél csatlakozik)
+    B.vine(c, [(72, -3), (73, 7), (x1 - 6, y0 + 6), (x1 - 12, y0 + 20), (x1 - 7, y0 + 34)], 1.6, 0.8)
     for (lx, ly, ln, ang, r) in ((x1 - 6, y0 + 6, 9, math.pi - 0.3, B.LEAF), (x1 - 12, y0 + 20, 10, math.pi + 0.5, B.LEAF_Y), (x1 - 9, y0 + 27, 8, 0.4, B.LEAF), (x1 - 7, y0 + 34, 7, 1.4, B.LEAF_Y)):
         B.leaf(c, lx, ly, ln, ang, r, veins=False)
     B.tendril(c, x1 - 13, y0 + 12, -1, 3.0)
@@ -1120,8 +1120,8 @@ def labor_monitor():
     text(c, 21.2, 33, '9999', RED[2])
     kn = c.ellipse(38, 35, 2, 2); c.ball(kn, 38, 35, 2, 2, STEEL); c.line(38, 35, 39.2, 33.8, BLACK[0])
     # egy inda már átfonta a sarkát
-    B.vine(c, [(44, 26), (40, 30), (42, 35), (37.5, 39.5)], 1.2, 0.7)
-    B.leaf(c, 40, 30, 7, math.pi + 0.2, B.LEAF, veins=False); B.leaf(c, 42, 35, 6, 0.5, B.LEAF_Y, veins=False)
+    B.vine(c, [(37.5, 41), (38, 38), (42, 35), (40, 30), (42, 26.5)], 1.1, 0.7)
+    B.leaf(c, 40, 30, 7, math.pi + 0.2, B.LEAF, veins=False); B.leaf(c, 42, 35, 6, 0.5, B.LEAF_Y, veins=False); B.leaf(c, 42, 27, 5, -1.0, B.LEAF, veins=False)
     c.outline()
     return c
 
@@ -1389,8 +1389,8 @@ def jatszohaz_window():
     # az osztók a lyukon át is megmaradnak, csak megrepedtek; két deszka van rászögelve
     plank(c, x0 - 8, y0 + 20, x1 + 8, y0 + 34, seed=2)
     plank(c, x0 - 7, y0 + 66, x1 + 7, y0 + 50, seed=5)
-    # kívülről benőtt az inda
-    B.vine(c, [(x0 + 30, y0 + 46), (x0 + 26, y0 + 60), (x0 + 31, y0 + 74), (x0 + 27, y1 + 4), (x0 + 30, y1 + 14)], 1.5, 0.8)
+    # benőtt az inda (az ablak alatti futóindáról: a tömb alsó szélén, 48-nál csatlakozik)
+    B.vine(c, [(48, 131), (49, 120), (x0 + 30, y1 + 14), (x0 + 27, y1 + 4), (x0 + 31, y0 + 74), (x0 + 26, y0 + 60), (x0 + 30, y0 + 46)], 1.5, 0.8)
     for (lx, ly, ln, ang, r) in ((x0 + 26, y0 + 60, 9, math.pi + 0.3, B.LEAF), (x0 + 31, y0 + 74, 9, 0.3, B.LEAF_Y), (x0 + 27, y1 + 3, 8, math.pi - 0.3, B.LEAF), (x0 + 30, y1 + 13, 7, 0.9, B.LEAF_Y)):
         B.leaf(c, lx, ly, ln, ang, r, veins=False)
     return c
@@ -1646,7 +1646,7 @@ SOFA = Ramp(['#2f5a60', '#427a80', '#5c9ba0', '#86bfc0'], '#17343a')
 
 def babos_wall():
     """Régi csíkos-virágos tapéta: felül leszakadt csíkok, beázásfoltok, a
-    mennyezet alatt végigfut egy inda, alulról gyökerek kúsznak fel. A csempe 96
+    alulról gyökerek kúsznak fel (a padló mentén futó indából). A csempe 96
     képpont széles, hogy a sérülések ne ismétlődjenek sűrűn."""
     W = 96
     c = tall_wall(W)
@@ -1676,15 +1676,6 @@ def babos_wall():
     crack(c, [(45, 46), (43, 60), (47, 72), (44, 88)], PAPERW.line)
     crack(c, [(66, 196), (63, 210), (67, 224), (65, 240), (68, 252)], PAPERW.line, PAPERW[3])
     crack(c, [(63, 210), (56, 214), (54, 222)], PAPERW.line)
-    # a mennyezet alatt futó inda (a csempe két szélén ugyanott lép ki és be)
-    pts = [(-2, 36)]
-    for k in range(1, 8):
-        pts.append((k * 12, 36 + (4 if k % 2 else -3)))
-    pts.append((98, 36))
-    B.vine(c, pts, 1.6, 1.6)
-    for k, (x, y) in enumerate(pts[1:-1]):
-        B.leaf(c, x, y, 8 + (k % 3), (1.2 if k % 2 else -1.1) + (0.3 if k % 3 == 0 else -0.2), B.LEAF if k % 3 else B.LEAF_Y, veins=False)
-    B.pod(c, 30, 39, 9); B.pod(c, 71, 39, 7)
     # alulról felkúszó gyökerek és moha
     for (x, top, sd) in ((20, 318, 1), (58, 340, 2), (83, 304, 3)):
         rnd = np.random.default_rng(sd)
@@ -1712,7 +1703,9 @@ def babos_window():
                  [[(x0 + 20, y0 + 30), (x0 + 10, y0 + 22), (x0 + 8, y0 + 8), (x0, y0 + 3)], [(x0 + 40, y0 + 58), (x0 + 48, y0 + 68), (x1, y0 + 70)], [(x0 + 28, y0 + 64), (x0 + 34, y1)],
                   [(x0 + 10, y0 + 22), (x0, y0 + 28)], [(x0 + 48, y0 + 68), (x0 + 46, y1)]])
     # a vastag szár kívülről jön be, és átlósan átnő az ablakon
-    B.vine(c, [(x0 - 12, y1 + 22), (x0 + 6, y1 - 6), (x0 + 22, y0 + 50), (x0 + 36, y0 + 34), (x0 + 48, y0 + 16), (x1 + 10, y0 - 10)], 5.0, 4.0)
+    # (alul 24-nél, felül 72-nél csatlakozik a tömb szélén futó indákhoz, ott elvékonyodik)
+    B.vine(c, [(24, 131), (23, 118), (x0 + 6, y1 - 6), (x0 + 22, y0 + 50)], 2.2, 4.8)
+    B.vine(c, [(x0 + 22, y0 + 50), (x0 + 36, y0 + 34), (x0 + 48, y0 + 16), (73, 12), (72, -3)], 4.8, 2.2)
     B.vine(c, [(x0 + 22, y0 + 50), (x0 + 14, y0 + 38), (x0 + 12, y0 + 24)], 1.6, 0.8)
     B.vine(c, [(x0 + 36, y0 + 34), (x0 + 46, y0 + 40), (x0 + 50, y0 + 52)], 1.6, 0.8)
     for (lx, ly, ln, ang, r) in ((x0 + 12, y0 + 24, 12, -math.pi / 2 - 0.4, B.LEAF), (x0 + 14, y0 + 38, 10, math.pi + 0.2, B.LEAF_Y), (x0 + 50, y0 + 52, 12, 1.2, B.LEAF),
@@ -1748,7 +1741,7 @@ def babos_photo():
     for pts in ([(x1, y0 + 6), (x0 + 13, y0 + 11), (x0 + 9, y0 + 20), (x0, y0 + 24)], [(x0 + 13, y0 + 11), (x0 + 10, y0), ], [(x0 + 9, y0 + 20), (x0 + 13, y1)]):
         c.polyline(pts, (255, 255, 255, 235), clip)
     out = shear(c, 0.22)
-    B.vine(out, [(30, 44), (26, 37), (28, 30)], 1.0, 0.6)
+    B.vine(out, [(27, out.h + 1), (28.5, out.h - 4), (26, 37), (28, 30)], 1.0, 0.6)
     B.leaf(out, 26, 37, 7, math.pi + 0.3, B.LEAF, veins=False); B.leaf(out, 28, 30, 7, -1.0, B.LEAF_Y, veins=False)
     return out
 
@@ -1761,7 +1754,7 @@ def babos_burst():
     crack(c, [(6, 38), (2.5, 42), (0.5, 41)], PAPERW.line)
     dark = blob(c, 24, 32, 8.5, 7, 4, n=7, rough=0.2)
     c.fill(dark, rgb('#2a1a14'))
-    B.vine(c, [(24, 34), (20, 27), (24, 19), (31, 12), (30, 3), (33, -3)], 4.2, 3.0)
+    B.vine(c, [(24, 34), (20, 27), (24, 19), (31, 12), (31, 4), (32, -2)], 4.2, 1.3)
     B.vine(c, [(24, 19), (15, 15), (10, 8)], 1.5, 0.8)
     B.vine(c, [(31, 12), (39, 9), (44, 13)], 1.5, 0.8)
     for (lx, ly, ln, ang, r) in ((10, 8, 11, -math.pi / 2 - 0.5, B.LEAF), (15, 15, 9, math.pi - 0.2, B.LEAF_Y), (44, 13, 10, 0.7, B.LEAF), (39, 9, 9, -0.9, B.LEAF_Y),
@@ -1797,7 +1790,7 @@ def babos_tv():
     c.outline()
     out = shear(c, -0.09)
     oy2 = 8 + (-0.09 * 40 + 0.09 * 52)
-    B.vine(out, [(40, oy2), (43, oy2 - 5), (40.5, oy2 - 9)], 1.4, 0.8)
+    B.vine(out, [(40, oy2), (43, oy2 - 5), (40.5, oy2 - 8), (40.5, -1)], 1.4, 1.0)
     B.vine(out, [(40, oy2), (45, oy2 + 6), (50, oy2 + 9)], 1.2, 0.7)
     B.leaf(out, 43, oy2 - 5, 7, -0.2, B.LEAF, veins=False); B.leaf(out, 40.5, oy2 - 9, 7, math.pi + 0.6, B.LEAF_Y, veins=False); B.leaf(out, 45, oy2 + 6, 7, 1.2, B.LEAF, veins=False)
     out.outline()
@@ -1844,7 +1837,7 @@ def babos_lamp():
 
 
 def babos_shelf():
-    """Középen kettétört könyvespolc: a könyvek összecsúsztak, a törésen át kinőtt a bab."""
+    """Középen kettétört könyvespolc: a könyvek összecsúsztak, a törésen át benőtt a bab (fentről, a futóindáról)."""
     c = Canvas(56, 36)
     left = Canvas(28, 22)
     bevel(left, 0, 15, 28, 18.5, DARKWOOD)
@@ -1876,10 +1869,10 @@ def babos_shelf():
     for (ax, ay, bx, by) in ((26.5, 27.5, 29, 24.5), (29.5, 28, 27.5, 31), (28, 26.5, 31, 29.5)):
         c.line(ax, ay, bx, by, DARKWOOD[3])
     # a cserépből és a törésből kinőtt a bab
-    B.vine(c, [(28, 36), (27, 29), (30, 22), (27, 14), (31, 6), (29, 0)], 1.8, 1.0)
-    B.vine(c, [(49.5, 9.5), (47, 4), (50, 0.5)], 0.9, 0.6)
+    B.vine(c, [(29, -1), (31, 6), (27, 14), (30, 22), (27, 29), (28.5, 33)], 1.2, 1.7)
+    B.vine(c, [(49.5, 9.5), (47, 5), (48.5, 2.5)], 0.9, 0.6)
     for (lx, ly, ln, ang, r) in ((27, 29, 8, math.pi + 0.2, B.LEAF), (30, 22, 9, -0.2, B.LEAF_Y), (27, 14, 9, math.pi + 0.5, B.LEAF), (31, 6, 8, -0.6, B.LEAF),
-                                 (47, 4, 6, math.pi + 0.3, B.LEAF_Y), (50, 1, 6, -0.5, B.LEAF), (29, 33, 7, 0.4, B.LEAF)):
+                                 (47, 5, 6, math.pi + 0.3, B.LEAF_Y), (48.5, 3, 5, -0.9, B.LEAF), (28.5, 32, 7, 0.9, B.LEAF)):
         B.leaf(c, lx, ly, ln, ang, r, veins=ln >= 9)
     B.pod(c, 30, 23, 9)
     c.outline()
@@ -1918,7 +1911,7 @@ def babos_sofa():
     grime(c, c.filled(), by - 20, by, 0.25)
     c.outline()
     # a szár az ülésen át a mennyezet felé tör
-    B.vine(c, [(47, by - 13), (45, by - 24), (50, by - 36), (46, by - 48), (49, by - 62)], 4.6, 3.6)
+    B.vine(c, [(47, by - 13), (45, by - 24), (50, by - 36), (46, by - 48), (49, by - 56), (49, by - 61)], 4.6, 1.4)
     B.vine(c, [(45, by - 24), (36, by - 28), (31, by - 37)], 1.5, 0.8)
     B.vine(c, [(50, by - 36), (59, by - 40), (64, by - 49)], 1.5, 0.8)
     for (lx, ly, ln, ang, r) in ((31, by - 37, 12, -math.pi / 2 - 0.4, B.LEAF), (36, by - 28, 10, math.pi - 0.1, B.LEAF_Y), (64, by - 49, 12, -0.9, B.LEAF),
@@ -1965,10 +1958,10 @@ def babos_wardrobe():
     door = c.poly([(41, 10), (45.5, 13), (45.5, 62), (41, 60)])
     c.fill(door, DARKWOOD[1]); c.fill(c.edge_of(door, ((-1, 0),)), DARKWOOD[3]); c.fill(c.edge_of(door, ((1, 0), (0, 1), (0, -1))), DARKWOOD.line)
     # belül és körülötte a bab
-    B.vine(c, [(30, 62), (33, 50), (29, 38), (34, 26), (30, 14), (33, 4), (31, -2)], 2.2, 1.4)
+    B.vine(c, [(30, 62), (33, 50), (29, 38), (34, 26), (30, 14), (33, 6), (32, 3)], 2.2, 0.9)
     B.vine(c, [(29, 38), (22, 33), (18, 24)], 1.2, 0.7)
     for (lx, ly, ln, ang, r) in ((33, 50, 9, 0.2, B.LEAF), (29, 38, 9, math.pi + 0.1, B.LEAF_Y), (34, 26, 10, -0.2, B.LEAF), (30, 14, 9, math.pi + 0.5, B.LEAF),
-                                 (33, 4.5, 9, -0.5, B.LEAF_Y), (18, 24, 9, -math.pi / 2 - 0.3, B.LEAF), (22, 33, 7, math.pi - 0.2, B.LEAF_Y)):
+                                 (33, 6, 8, -0.4, B.LEAF_Y), (32, 3.5, 6, -math.pi / 2 - 0.2, B.LEAF), (18, 24, 9, -math.pi / 2 - 0.3, B.LEAF), (22, 33, 7, math.pi - 0.2, B.LEAF_Y)):
         B.leaf(c, lx, ly, ln, ang, r, veins=ln >= 9)
     B.pod(c, 36, 30, 11); B.pod(c, 27.5, 42, 10); B.pod(c, 34.5, 53, 8)
     B.flower(c, 26, 18, 2.2)

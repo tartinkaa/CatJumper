@@ -1,8 +1,10 @@
 ## Az égig érő paszuly.
 ##
 ## A 8. emeleti Kísérleti labor padlóján (zones.gd BEAN_STORY) szétrepedt
-## kísérleti tartályokból vastag, fonott szárak nőnek ki. Áttörik a 9. és a
-## 10. emelet födémét meg a háztetőt, és a felhők fölé, a végtelenbe nyúlnak.
+## kísérleti tartályokból vastag, fonott szárak nőnek ki, köztük egy-egy
+## vékonyabb, kanyargó hajtás is. Áttörik a 9. és a 10. emelet födémét meg a
+## háztetőt, és a felhők fölé, a végtelenbe nyúlnak; minden áttört szinten
+## törmelék (a felhőkön feltolt pamacsok) veszi körül őket.
 ## A szárakról nagy levelek és babhüvelyek ágaznak ki.
 ##
 ## A szárak a fal és a bútorok előtt, de a kaparófák mögött állnak (0.86-os
@@ -18,6 +20,10 @@ const BeanPlan := preload("res://scripts/bean_plan.gd")
 const TRUNK := preload("res://assets/bean/trunk.png")
 const BASE := preload("res://assets/bean/base.png")
 const HOLE := preload("res://assets/bean/hole.png")
+const SHOOT_TANK := preload("res://assets/bean/shoot_tank.png")
+const SHOOT_HOLE := preload("res://assets/bean/shoot_hole.png")
+const CLOUD_HOLE := preload("res://assets/bean/cloud_hole.png")
+const BeanShoot := preload("res://scripts/bean_shoot.gd")
 const PODS := preload("res://assets/bean/pods.png")
 const LEAVES := [
 	preload("res://assets/bean/leaf0.png"),
@@ -30,6 +36,7 @@ const S_HOLE := 0.87                 # a feltört födém törmeléke közvetlen
 const PART_STEP := 150.0             # ilyen sűrűn nőhet levél vagy hüvely a száron (világ-px)
 const LEAF_INSET := 16.0             # a levél szára ennyi rajzpixellel a szár széle mögül indul
 const ROOF_CLEAR := 120.0            # a háztető padlója alatt ennyivel már nincs díszlevél
+const CLOUD_HOLE_DROP := 5.0         # a felszakadt felhő képe ennyi rajzpixellel lóg a járószint alá
 const KEEP_MARGIN := 300.0           # a képernyőn túl ennyivel előre elkészül
 
 var depth: Node
@@ -42,6 +49,7 @@ var _tile := 1.0                     # a szár ismétlődő darabjának magassá
 var _stalks := {}                    # szár sorszáma -> {"trunk": Sprite2D, "nodes": Array, "rows": Vector2i}
 var _parts := {}                     # Vector2i(szár, hely) -> Array[Node]
 var _holes := {}                     # Vector2i(szár, emelet) -> Node
+var _shoots := {}                    # Vector2i(szár, emelet) -> Array[Node]: a szár melletti hajtás darabjai
 
 
 func build() -> void:
@@ -71,6 +79,7 @@ func update_around(center: Vector2, view: Vector2) -> void:
 		_update_trunk(i, top, bottom)
 		_update_parts(i, top, bottom)
 		_update_holes(i, top, bottom)
+		_update_shoots(i, top, bottom)
 	for i in _stalks.keys():
 		if i < i0 or i > i1:
 			_free_stalk(i)
@@ -94,6 +103,10 @@ func _free_stalk(i: int) -> void:
 		if k.x == i:
 			_holes[k].queue_free()
 			_holes.erase(k)
+	for k in _shoots.keys():
+		if k.x == i:
+			_free_nodes(_shoots[k])
+			_shoots.erase(k)
 
 
 func _free_nodes(nodes: Array) -> void:
@@ -171,16 +184,61 @@ func _make_part(i: int, j: int) -> Array:
 
 
 ## Ahol a szár áttör egy födémet (9. és 10. emelet, háztető), törmelék és
-## felszakadt padlódeszkák veszik körül. A felhőkön csak átbújik.
+## felszakadt padlódeszkák veszik körül; a felhőszinteken feltolt pamacsok.
 func _update_holes(i: int, top: float, bottom: float) -> void:
-	for f in range(Zones.BEAN_STORY + 1, Zones.ROOF_STORY + 1):
+	var f0 := maxi(Zones.BEAN_STORY + 1, ceili(-bottom / Zones.FLOOR_HEIGHT))
+	var f1 := floori(-top / Zones.FLOOR_HEIGHT)
+	for f in range(f0, f1 + 1):
 		var k := Vector2i(i, f)
+		if _holes.has(k):
+			continue
 		var y := Zones.floor_y(f)
-		var seen := y > top and y < bottom
-		if seen and not _holes.has(k):
-			var sp: Sprite2D = depth.sprite(HOLE, S_HOLE, Vector2(stalk_x(i), y), Rect2(), Vector2(0.5, 1.0))
-			sp.z_index = 6                             # a födém szelete fölött, a közelebbi szeletek mögött
-			_holes[k] = sp
-		elif not seen and _holes.has(k):
+		var sp: Sprite2D
+		if f <= Zones.ROOF_STORY:
+			sp = depth.sprite(HOLE, S_HOLE, Vector2(stalk_x(i), y), Rect2(), Vector2(0.5, 1.0))
+		else:
+			sp = depth.sprite(CLOUD_HOLE, S_HOLE, Vector2(stalk_x(i), y + CLOUD_HOLE_DROP * depth.PX / S_HOLE), Rect2(), Vector2(0.5, 1.0))
+		sp.z_index = 6                                 # a födém szelete fölött, a közelebbi szeletek mögött
+		_holes[k] = sp
+	for k in _holes.keys():
+		if k.x == i and (k.y < f0 or k.y > f1):
 			_holes[k].queue_free()
 			_holes.erase(k)
+
+
+## A szár melletti vékony hajtás a laborból a háztetőig (onnan fölfelé a
+## level_generator.gd rajzolja a járható leveleivel): törött tartályból nő ki,
+## és a födémeket ugyanúgy áttöri, mint a vastag szár.
+func _update_shoots(i: int, top: float, bottom: float) -> void:
+	var plant := 2 * i + 1
+	var tank_top := _base_y - SHOOT_TANK.get_height() * _u
+	for f in range(Zones.BEAN_STORY, Zones.ROOF_STORY):
+		var k := Vector2i(i, f)
+		var y0 := Zones.floor_y(f)
+		var y1 := Zones.floor_y(f + 1)
+		var seen := y1 < bottom and y0 > top
+		if seen and not _shoots.has(k):
+			var nodes: Array = []
+			var shoot := BeanShoot.new()
+			shoot.plan = bean_plan
+			shoot.plant = plant
+			shoot.y_bottom = tank_top if f == Zones.BEAN_STORY else y0
+			shoot.y_top = y1
+			shoot.root_y = tank_top
+			shoot.s = S
+			shoot.px = depth.PX
+			shoot.z_index = 1
+			depth.layer(S).add_child(shoot)
+			nodes.append(shoot)
+			if f == Zones.BEAN_STORY:
+				var tank: Sprite2D = depth.sprite(SHOOT_TANK, S, Vector2(bean_plan.plant_x(plant, tank_top), _base_y), Rect2(), Vector2(0.5, 1.0))
+				tank.z_index = 2
+				nodes.append(tank)
+			else:
+				var hole: Sprite2D = depth.sprite(SHOOT_HOLE, S_HOLE, Vector2(bean_plan.plant_x(plant, y0), y0), Rect2(), Vector2(0.5, 1.0))
+				hole.z_index = 6
+				nodes.append(hole)
+			_shoots[k] = nodes
+		elif not seen and _shoots.has(k):
+			_free_nodes(_shoots[k])
+			_shoots.erase(k)
