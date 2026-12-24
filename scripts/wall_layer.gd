@@ -28,6 +28,7 @@ const SIGN_Y := 0.1                  # az emelettábla magassága a tömbben (fe
 ## A paszuly indái a falon (a 8. emelettől, lásd Zones.overgrowth): 0 = a
 ## mennyezetről lelógó, 1 = a padlóról felkúszó, 2 = keresztben futó, 3 = levélcsomó.
 const CREEPERS := 4
+const BOARD_PERIOD := 4              # ennyi faltömbönként jön egy nagy falitábla (ahol van a témában)
 
 var depth: Node
 var seed_value := 0
@@ -84,6 +85,8 @@ func _plan(cx: int, cy: int, furn_shift := 0) -> Dictionary:
 	var pick := h % 10
 	if _is_window(cx, cy):
 		return {"kind": "window", "rect": Rect2(origin, _chunk)}
+	if _in_board(cx, cy):
+		return _board(cx, story, id, mid)
 	var item := {}
 	if row == 0:
 		if pick < 6:
@@ -123,7 +126,27 @@ func _plan(cx: int, cy: int, furn_shift := 0) -> Dictionary:
 	return item
 
 
+## Egy nagy falitábla (theme["boards"]) három tömb széles helyet foglal az
+## emelet középső sorában, két ablak között: a BOARD_PERIOD-onként ismétlődő
+## négy tömbből az 1., 2. és 3. az övé, a 0. az ablaké.
+func _in_board(cx: int, cy: int) -> bool:
+	return cy % ROWS_PER_FLOOR == 1 and posmod(cx, BOARD_PERIOD) != 0 and Zones.theme(cy / ROWS_PER_FLOOR).has("boards")
+
+
+## A falitábla terve: a hely középső tömbjéhez tartozik, a két szélső üres.
+## Oldalra haladva sorban jönnek a táblák, hogy mindegyiket látni lehessen.
+func _board(cx: int, story: int, id: String, mid: Vector2) -> Dictionary:
+	if posmod(cx, BOARD_PERIOD) != 2:
+		return {}
+	var n := int(Zones.theme(story)["boards"])
+	var tex := _tex(id, "board%d" % posmod(floori(float(cx) / BOARD_PERIOD) + absi(hash([seed_value, story])), n))
+	var size: Vector2 = tex.get_size() * _u
+	return {"kind": "pic", "tex": tex, "pos": mid, "anchor": Vector2(0.5, 0.5), "rect": Rect2(mid - size * 0.5, size)}
+
+
 func _is_window(cx: int, cy: int) -> bool:
+	if _in_board(cx, cy):
+		return false
 	return cy % ROWS_PER_FLOOR == 1 and posmod(cx, 2) == 0 and absi(hash([seed_value, cx, cy])) % 7 != 0
 
 

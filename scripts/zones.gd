@@ -16,6 +16,8 @@ const ROWS_PER_FLOOR := 6                       # a 0. sor maga a padló
 const ROW_HEIGHT := FLOOR_HEIGHT / ROWS_PER_FLOOR
 
 ## "hang": a mennyezetről lógó díszek sorszámai; "shadow": a falra vetett árnyék színe.
+## "boards": ennyi nagy falitábla váltakozik az ablakok között (a Cicaiskolában
+## játéktippek krétával, lásd tools/art/chalk.py); ha nincs megadva, nincs tábla.
 ## Padlóstílusok: "planks" = hosszanti deszkák, "tiles" = sakktábla-csempe,
 ## "disco" = villogó színes táncparkett. A "moss" (0..1) mohát és leveleket
 ## szór a padlóra (a paszuly által benőtt emeleteken).
@@ -57,7 +59,7 @@ const THEMES := [
 		"ceiling": Color("dfe3e8"),
 	},
 	{
-		"id": "iskola", "name": "Cicaiskola",
+		"id": "iskola", "name": "Cicaiskola", "boards": 8,
 		"pictures": 3, "decor": 2, "furniture": 2, "hang": [], "shadow": Color(0.25, 0.2, 0.08, 0.2),
 		"floor": {"style": "planks", "size": 48.0, "tones": [Color("c9a064"), Color("d4ac70"), Color("be9458"), Color("dcb67c")], "seam": Color("8a6a3a"), "face": Color("6e5230"), "edge": Color("ecd09a")},
 		"ceiling": Color("efe9d8"),

@@ -22,6 +22,9 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
   patkánynevelde (7., patkányokkal), Kísérleti labor (8., laboránsokkal), Romos játszóház (9.) és
   Babbal benőtt lakás (10.); az utolsó kettőben nincs ellenség. A kaparófák minden szinten a szoba
   témájához illenek (`assets/posts/<id>/`).
+- **Játéktippek a Cicaiskolában:** az ablakok közötti nagy táblákon krétával írt tippek vannak (8 féle,
+  oldalra haladva sorban jönnek), a kis táblán pedig az, hogy egy egér két jutifalit ér. A szövegek a
+  `tools/art/chalk.py` `TIPS` listájában vannak; új tipp után `make_art.py`, és a `zones.gd` `boards` száma.
 - **Égig érő paszuly:** a 8. emeleti laborban félresikerült egy kísérlet: a szétrepedt tartályokból
   vastag babszárak nőnek ki, áttörik a födémeket és a háztetőt, és a felhők fölé nyúlnak. A 9. és a
   10. emeletet benőtték az indák, a felhők között pedig maga a paszuly a kaparófa (a lapok
@@ -96,6 +99,7 @@ python3 tools/art/make_art.py
 | `tools/art/env.py` | a nagyi szobájának fala és ablaka, város, felhők |
 | `tools/art/themes.py` | az első öt szoba: falak, ablakok, képek, díszek, bútorok (`assets/themes/<id>/`) |
 | `tools/art/themes_upper.py` | az 5–10. emelet szobái (konditerem, iskola, patkánynevelde, labor, játszóház, babos lakás) |
+| `tools/art/chalk.py` | a Cicaiskola táblái: krétabetűk, krétarajzok, a játéktippek szövege |
 | `tools/art/posts.py`, `posts_upper.py` | a témához illő kaparófák szintenként (`assets/posts/<id>/`) |
 | `tools/art/bean.py` | az égig érő paszuly: szár, levelek, hüvelyek, indák, a törött tartály (`assets/bean/`) |
 | `tools/art/hud.py` | szívek, panelek, ikonok |
