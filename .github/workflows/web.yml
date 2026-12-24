@@ -1,0 +1,75 @@
+# Webes változat: elkészíti a játékot böngészőre, és a main ágról kiteszi GitHub Pagesre.
+# Így iPhone-on (Safari) és Androidon (Chrome) egy linkről játszható.
+name: Webes változat
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_TEMPLATES: 4.8.stable
+
+jobs:
+  build:
+    name: Készítés
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Godot gyorsítótár
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-web-${{ env.GODOT_VERSION }}
+
+      - name: Godot letöltése
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          editor="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$editor"
+          curl -fsSLO "$base/$templates"
+          curl -fsSLO "$base/SHA512-SUMS.txt"
+          grep -E " ($editor|$templates)\$" SHA512-SUMS.txt | sha512sum -c -
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/"$GODOT_TEMPLATES"
+          unzip -q "$editor" -d ~/godot
+          unzip -q -j "$templates" templates/version.txt templates/web_nothreads_release.zip \
+            -d ~/.local/share/godot/export_templates/"$GODOT_TEMPLATES"
+
+      - name: Webes változat készítése
+        run: .github/web/build.sh ~/godot/Godot_v${GODOT_VERSION}_linux.x86_64
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
+  deploy:
+    name: Közzététel
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

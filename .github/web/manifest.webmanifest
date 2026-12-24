@@ -1,0 +1,12 @@
+{
+  "name": "CatJumper",
+  "short_name": "CatJumper",
+  "lang": "hu",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#66b0e6",
+  "theme_color": "#66b0e6",
+  "icons": [{ "src": "ikon.png", "sizes": "256x256", "type": "image/png" }]
+}

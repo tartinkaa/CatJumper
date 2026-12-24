@@ -32,6 +32,17 @@ Asztali gépen egérkattintással vagy a Szóköz billentyűvel lehet koppintani
 2. Indítsd el, a Projektkezelőben **Import** → válaszd ki a `project.godot` fájlt → **Import & Edit**.
 3. Jobb felül a ▶ (Play, F5) gombbal indul a játék.
 
+## Játék telefonon, böngészőben
+
+A `main` ágról a GitHub minden változás után magától elkészíti a webes változatot, és kiteszi ide:
+https://tartinkaa.github.io/catjumper/
+
+iPhone-on Safariban, Androidon Chrome-ban nyisd meg. Ha ikonként szeretnéd a kezdőképernyőn:
+iPhone-on Megosztás → **Főképernyőhöz adás**, Androidon ⋮ → **Hozzáadás a kezdőképernyőhöz**.
+
+Egyszeri beállítás a GitHubon: **Settings → Pages → Source: GitHub Actions**.
+A készítés lépései: `.github/workflows/web.yml` és `.github/web/build.sh`.
+
 ## Pszeudo-3D
 
 A Godot 2D-s motorjának rétegtrükkjére épül
