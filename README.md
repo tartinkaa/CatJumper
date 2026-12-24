@@ -35,7 +35,7 @@ Asztali gépen egérkattintással vagy a Szóköz billentyűvel lehet koppintani
 ## Játék telefonon, böngészőben
 
 A `main` ágról a GitHub minden változás után magától elkészíti a webes változatot, és kiteszi ide:
-https://tartinkaa.github.io/catjumper/
+https://tartinkaa.github.io/CatJumper/ (a címben a nagybetű számít)
 
 iPhone-on Safariban, Androidon Chrome-ban nyisd meg. Ha ikonként szeretnéd a kezdőképernyőn:
 iPhone-on Megosztás → **Főképernyőhöz adás**, Androidon ⋮ → **Hozzáadás a kezdőképernyőhöz**.
