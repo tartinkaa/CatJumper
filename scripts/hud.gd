@@ -83,6 +83,9 @@ func _draw() -> void:
 		draw_texture_rect_region(BAR_FILL, Rect2(inner.position.x + x, inner.position.y, tw, inner.size.y), Rect2(col * 8, 0, tw / SC, 8))
 		x += 16.0
 
+	if cat.infinite_energy:
+		_text(Vector2(bar.position.x, bar.position.y + 23), "végtelen", 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
+
 	# Magasság és emelet
 	var floor_label: String = Zones.floor_label(current_floor)
 	_text(Vector2(w - 20 - 300, 52), "%d m" % best_height_m, 32, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
@@ -115,6 +118,25 @@ func _draw() -> void:
 		_panel("CatJumper", ["Koppints: 1. ugrás,", "2. fordulás, és így", "tovább felváltva.", "", "Egyél jutifalit és egeret,", "kerüld a kutyát és a porszívót!", "", "Koppints az induláshoz"])
 	elif game_over:
 		_panel("Vége!", ["Elfogyott mind a 9 élet.", "", "Legmagasabb: %d m" % best_height_m, "", "Koppints az újrakezdéshez"])
+	if _test_button_visible():
+		var btn := _test_button_rect()
+		var on: bool = cat.infinite_energy
+		_nine(P_YELLOW if on else P_GREY, btn)
+		_text(Vector2(btn.position.x, btn.position.y + 36), "Teszt mód: " + ("be" if on else "ki"), 16, INK, HORIZONTAL_ALIGNMENT_CENTER, btn.size.x, false)
+		_text(Vector2(btn.position.x, btn.position.y + 62), "végtelen energia", 16, INK, HORIZONTAL_ALIGNMENT_CENTER, btn.size.x, false)
+
+
+## A teszt mód gombja csak a kezdő- és a vége-képernyőn látszik, a panel alatt.
+func _test_button_visible() -> bool:
+	return not started or game_over
+
+
+func _test_button_rect() -> Rect2:
+	return Rect2(roundf(size.x * 0.5) - 180, roundf(size.y * 0.5) + 214, 360, 80)
+
+
+func test_button_hit(pos: Vector2) -> bool:
+	return _test_button_visible() and _test_button_rect().has_point(pos)
 
 
 func _panel(title: String, lines: Array) -> void:

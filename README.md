@@ -11,6 +11,8 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
 - Ugrani és fordulni a levegőben is lehet, de az többe kerül.
 - **Energia:** magától lassan fogy, ugráskor többet, forduláskor kevesebbet. Energia nélkül a cica
   sétál tovább, de nem tud ugrani és fordulni. Jutifali: +14, egér: +30.
+- **Teszt mód:** a kezdő- és a vége-képernyőn a „Teszt mód” gombbal kapcsolható be és ki. Bekapcsolva
+  az energia nem fogy, a szívek viszont igen. Újrakezdés után is bekapcsolva marad, a játék újraindításakor kikapcsol.
 - **9 élet:** a kutya és a laboráns 2 szívet, a robotporszívó, a tolvaj cica, a patkány és a galamb
   1 szívet sebez. Leesés nem büntet, csak lejjebb kerülsz.
 - **Pálya:** oldalra végtelen, felfelé végtelen, a kezdőszám (seed) minden játéknál új.
