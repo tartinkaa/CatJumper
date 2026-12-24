@@ -312,7 +312,7 @@ def kondi_champion():
 
 
 def kondi_wallbars():
-    """Bordásfal törölközővel és ugrókötéllel."""
+    """Bordásfal törölközővel és ugrókötéllel (bútor: mindig a padlón áll)."""
     c = Canvas(30, 62)
     for x in (2, 25):
         bevel(c, x, 0, x + 3, 62, WOOD)
@@ -420,7 +420,7 @@ def kondi_wheel():
 def kondi():
     return {'wall': kondi_wall, 'baseboard': lambda: baseboard(BLACK, stripe='#f08c2e'), 'window': kondi_window,
             'pic': [kondi_poster, kondi_mirror, kondi_champion],
-            'decor': [kondi_wallbars, kondi_bag], 'furn': [kondi_rack, kondi_wheel]}
+            'decor': [kondi_bag], 'furn': [kondi_rack, kondi_wheel, kondi_wallbars]}
 
 
 # ================================================================ 6. emelet: Cicaiskola
@@ -2006,7 +2006,7 @@ def _wrap(theme_fn):
 
 THEMES = {'kondi': kondi, 'iskola': iskola, 'patkany': patkany, 'labor': labor, 'jatszohaz': jatszohaz, 'babos': babos}
 # mennyezetről, a faltól messzebb lógó díszek (lágyabb árnyék, lásd themes.FAR_HANGING)
-FAR_HANGING = {('kondi', 1), ('jatszohaz', 0), ('babos', 0)}
+FAR_HANGING = {('kondi', 0), ('jatszohaz', 0), ('babos', 0)}
 
 
 # a lehullott vakolat a falban van, nem vet árnyékot
