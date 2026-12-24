@@ -1,4 +1,4 @@
-"""A felső emeletek (5–10.) kaparófái és a felhők közti paszuly-kaparófa.
+"""A felső emeletek (5–10.) kaparófái.
 
 Ugyanazt adják, mint a posts.py készletei (lapok 3 színben, oszlop, oszlopfej,
 talp, 3 lógó játék), és a posts.THEMES táblába iratkoznak fel:
@@ -9,9 +9,7 @@ talp, 3 lógó játék), és a posts.THEMES táblába iratkoznak fel:
   labor     – veszélycsíkos acélpolc, bugyborékoló üvegcső
   jatszohaz – megkopott, repedt deszka, egymásra rakott építőkockák
   babos     – indával benőtt parketta, indával körbetekert faoszlop
-  felho     – a paszuly maga: óriási bablevelek, fonott szár, gyökerek
 """
-import math
 import random
 from px import Canvas, Ramp, RampScope, rgb
 import posts as P
@@ -26,7 +24,6 @@ GOLD = Ramp(['#8a5f12', '#b88420', '#e0b23e', '#fbe08a'], '#4a3006')
 RED = Ramp(['#8f1f24', '#c8323c', '#e8555a', '#ff8f8a'], '#4a0d12')
 TOXIC = Ramp(['#2f8a1f', '#55b82c', '#8ee04a', '#d2ff8a'], '#174d10')
 STALK = Ramp(['#2c6a2a', '#44933a', '#66b94c', '#9bdc74'], '#163a18')
-STALK_D = Ramp(['#1f4f22', '#2f7030', '#479040', '#6bb25a'], '#102a13')
 LEAF = Ramp(['#1f6a34', '#2f8f47', '#4db55c', '#86d78a'], '#103a1c')
 LEAF_Y = Ramp(['#4c7a22', '#74a530', '#9cc948', '#cfe98a'], '#2a4512')
 LEAF_B = Ramp(['#1c5a4a', '#2a7d66', '#44a386', '#7cccae'], '#0e3329')
@@ -722,125 +719,6 @@ def babos_toys():
     return sheet
 
 
-# ================================================================ Felhők között: az égig érő paszuly
-# A lap egy óriási bablevél: hegyes végek, világos főér, erezet. Az oszlop
-# két összefonódó szár, fent levélgallér, lent gyökerek.
-
-BEAN_VARIANTS = [dict(lf=LEAF), dict(lf=LEAF_Y), dict(lf=LEAF_B)]
-
-
-def leaf_shape(w, seed=0):
-    """Felül és alul átlátszó sorok oszloponként. A levél teteje végig lapos
-    (azon áll a cica), az alja a két vége felé hosszan, ívesen felfut, így a
-    lap oldalról nézett, hegyes csúcsú levélnek látszik."""
-    tops, bots = [], []
-    taper = 16
-    for x in range(w):
-        d = min(x, w - 1 - x)
-        t = 1 if d < 2 else 0
-        b = int(round(9.0 * (1 - d / taper) ** 1.25)) if d < taper else 0
-        if b == 0 and (x + seed) % 12 == 0:               # finoman csipkés alsó szél
-            b = 1
-        tops.append(t)
-        bots.append(b)
-    return lambda x: (tops[x], bots[x])
-
-
-def bean_front(w, v):
-    lf = v['lf']
-    c = Canvas(w, PAD_H)
-    shape = leaf_shape(w)
-    for x in range(w):
-        t, b = shape(x)
-        n = PAD_H - b - t
-        for y in range(t, PAD_H - b):
-            k = y - t
-            if k == 0:
-                i = 3                                     # a levél felső, megvilágított színe
-            elif k <= max(1, n // 3):
-                i = 2
-            elif k < n - 1:
-                i = 1
-            else:
-                i = 0
-            c.a[y, x] = lf[i]
-    # a levél vastag főere a felső él alatt, belőle lefelé hajló oldalerek
-    for x in range(5, w - 5):
-        t, b = shape(x)
-        if PAD_H - b - t >= 4:
-            c.px(x, t + 2, lf[3])
-    for x in range(12, w - 12, 9):
-        t, b = shape(x)
-        for k in range(1, 7):
-            y = t + 2 + k
-            if y < PAD_H - b - 1:
-                c.px(x + k // 2, y, lf[3] if k < 3 else lf[2])
-    for x in range(18, w - 12, 27):                       # harmatcsepp
-        c.px(x, 1, rgb('#e8fff0')); c.px(x + 1, 1, lf[3])
-    c.outline(lf.line, sel=False)
-    return c
-
-
-def bean_mid(w, v, kind, back):
-    lf = v['lf']
-    shape = leaf_shape(w, seed=5 + kind * 6)
-    return mid_slice(w, lf[3] if kind == 0 else lf[2], lf[0], lf.line, back, shape=shape)
-
-
-def bean_post_body():
-    """Két összefonódó szár (a minta 16 képpontonként ismétlődik)."""
-    w, h = 16, 16
-    c = Canvas(w, h)
-    for y in range(h):
-        ph = y / h * 2 * math.pi
-        strands = []
-        for k, ramp in ((0, STALK), (1, STALK_D)):
-            a = ph + k * math.pi
-            strands.append((math.cos(a), 8 + math.sin(a) * 2.6, ramp))
-        for z, cx, ramp in sorted(strands, key=lambda s: s[0]):     # a hátsó előbb
-            r = 3.6 + 0.5 * z
-            for x in range(int(math.floor(cx - r)), int(math.ceil(cx + r))):
-                if 0 <= x < w and abs(x + 0.5 - cx) <= r:
-                    c.a[y, x] = ramp[cyl_index(x, cx, r + 0.5)]
-            for x in (int(math.floor(cx - r)) - 1, int(math.ceil(cx + r))):
-                if 0 <= x < w and c.a[y, x, 3] == 0:
-                    c.a[y, x] = ramp.line
-    # sötét vonal ott, ahol az elülső szár a hátsót takarja
-    front, backs = set(STALK.t), set(STALK_D.t)
-    for y in range(h):
-        for x in range(1, w - 1):
-            if tuple(int(v) for v in c.a[y, x]) in front and tuple(int(v) for v in c.a[y, x + 1]) in backs:
-                c.a[y, x + 1] = STALK_D.line
-            if tuple(int(v) for v in c.a[y, x]) in front and tuple(int(v) for v in c.a[y, x - 1]) in backs:
-                c.a[y, x - 1] = STALK_D.line
-    return c
-
-
-def bean_post_top():
-    """Levélgallér a lap alatt."""
-    w, h = 26, 7
-    c = Canvas(w, h)
-    for (pts, ramp) in (([(13, 0), (2, 1), (0, 4), (8, 4)], LEAF), ([(13, 0), (24, 1), (26, 4), (18, 4)], LEAF_Y), ([(9, 1), (17, 1), (13, 7)], LEAF)):
-        m = c.poly(pts)
-        c.fill(m, ramp[2]); c.fill(c.edge_of(m, ((0, -1),)), ramp[3]); c.fill(c.edge_of(m, ((0, 1),)), ramp[1])
-    c.outline(LEAF.line, sel=False)
-    return c
-
-
-def bean_post_base():
-    """Szétterülő gyökerek és két levél."""
-    w, h = 34, 9
-    c = Canvas(w, h)
-    for pts in ([(17, 0), (12, 4), (5, 6), (1, 8.5)], [(17, 0), (22, 4), (29, 6), (33, 8.5)], [(15, 1), (14, 5), (10, 8.5)], [(19, 1), (20, 5), (24, 8.5)], [(17, 2), (17, 8.5)]):
-        m = c.curve(pts, 2.0, 0.9)
-        c.fill(m, STALK[1]); c.fill(c.edge_of(m, ((0, -1), (-1, 0))), STALK[3]); c.fill(c.edge_of(m, ((0, 1),)), STALK[0])
-    core = c.rect(12, 0, 22, 3)
-    c.fill(core, STALK[2]); c.fill(c.rect(12, 0, 15, 3), STALK[3]); c.fill(c.rect(19, 0, 22, 3), STALK[1])
-    c.pxs([(6, 3), (7, 2), (7, 3), (8, 3)], LEAF_Y[2]); c.pxs([(26, 3), (27, 2), (27, 3), (28, 3)], LEAF[2])
-    c.outline(STALK.line, sel=False)
-    return c
-
-
 # ---------------------------------------------------------------- összesítés
 
 THEMES = {
@@ -850,7 +728,6 @@ THEMES = {
     'labor': dict(pads=(labor_front, labor_mid, LABOR_VARIANTS), body=labor_post_body, top=labor_post_top, base=labor_post_base, toys=labor_toys),
     'jatszohaz': dict(pads=(jatszo_front, jatszo_mid, JATSZO_VARIANTS), body=jatszo_post_body, base=jatszo_post_base, toys=jatszo_toys),
     'babos': dict(pads=(babos_front, babos_mid, BABOS_VARIANTS), body=babos_post_body, base=babos_post_base, toys=babos_toys),
-    'felho': dict(pads=(bean_front, bean_mid, BEAN_VARIANTS), body=bean_post_body, top=bean_post_top, base=bean_post_base, toys=bean_toys),
 }
 
 

@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 from PIL import Image
 from px import sheet
 import cat, critters, env, hud, themes, roof, posts
-import themes_upper, posts_upper, lab_critters, bean
+import themes_upper, posts_upper, lab_critters, bean, bean_pads
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'assets'))
 os.makedirs(OUT, exist_ok=True)
@@ -60,7 +60,7 @@ for tid, files in post_sets.items():
 
 # az égig érő paszuly (a 8. emelettől fölfelé): assets/bean/...
 os.makedirs(os.path.join(OUT, 'bean'), exist_ok=True)
-for name, img in bean.build_all().items():
+for name, img in {**bean.build_all(), **bean_pads.build_all()}.items():
     (img if isinstance(img, Image.Image) else img.image()).save(os.path.join(OUT, 'bean', name))
 print('bean: kész')
 

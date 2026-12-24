@@ -25,9 +25,34 @@ const SHADOW_PAD := 16.0
 ## nagyobb szám = sötétebb árnyék a falon.
 const SHADOW_STRENGTH := 2.2
 const SIGN_Y := 0.1                  # az emelettábla magassága a tömbben (fent, hogy a bútorok elférjenek alatta)
-## A paszuly indái a falon (a 8. emelettől, lásd Zones.overgrowth): 0 = a
-## mennyezetről lelógó, 1 = a padlóról felkúszó, 2 = keresztben futó, 3 = levélcsomó.
-const CREEPERS := 4
+## A paszuly indái a falon (a 8. emelettől, lásd Zones.overgrowth) egyetlen
+## összefüggő hálót alkotnak: emeletenként négy futóinda megy végig a falon (a
+## padló mentén, az ablakok alatt és fölött, a mennyezet alatt), ezeket
+## függőleges indák kötik össze, és ezekből nő ki minden más: a levélcsomók, a
+## lelógó indafüggönyök, az ablakokon átnövő szárak és a bútorokból, képekből
+## kinőtt hajtások. A futóindák a vastag szárak (bean_layer.gd) mögött haladnak
+## el, így azok ágainak látszanak. Képek: assets/bean/ (tools/art/bean.py).
+const RUNNERS := 3                   # runner0..2.png leveles; runner3.png gyér, gyökérszerű
+const RISERS := 2
+const RUNNER_CENTER := 26.0          # a futóinda középvonala a kép tetejétől (rajzpixel)
+const RUNNER_AMP := 4.0              # ennyit hullámzik (rajzpixel) ...
+const RUNNER_WAVE := 48.0            # ... ilyen hullámhosszal: a tömb szélén és 24 rajzpixelenként épp a vonalán van
+const GROUND_LINE := 7.0             # a legalsó futóinda ennyivel a padló fölött megy (rajzpixel)
+const CEILING_LINE := 18.0           # a legfelső ennyivel az emelet teteje alatt
+const PORT_OVERSHOOT := 14.0         # a fal előtti tárgyak hajtása ennyivel nő túl a futóindán (rajzpixel)
+const STEM_WIDTH := 16.0
+const VINE_TINT := Color(0.84, 0.9, 0.88)   # a fal indái kicsit tompábbak, hogy a pálya elemei elváljanak tőlük
+## Hol lép ki a tárgy képéből a belőle kinőtt hajtás: x, y a kép bal felső
+## sarkától (rajzpixel), a harmadik szám az iránya (-1 = fölfelé, 1 = lefelé).
+## Innen egy vékony inda köti a legközelebbi futóindához.
+const VINE_PORTS := {
+	"babos/pic0": Vector3(54, 92, 1),
+	"babos/pic1": Vector3(64, 0, -1),
+	"babos/pic2": Vector3(81, 0, -1),
+	"babos/decor1": Vector3(58, 0, -1),
+	"babos/furn0": Vector3(98, 0, -1),
+	"labor/decor1": Vector3(75, 80, 1),
+}
 const BOARD_PERIOD := 4              # ennyi faltömbönként jön egy nagy falitábla (ahol van a témában)
 
 var depth: Node
@@ -234,33 +259,99 @@ func _too_close_to_same(cx: int, cy: int, item: Dictionary) -> bool:
 	return false
 
 
-## A paszuly indái a faltömbön: a mennyezetről lógnak, a padlóról kúsznak fel,
-## vagy a fal közepén futnak. A tárgyak és az ablakkeretek elé kerülnek.
-func _add_creepers(nodes: Array, cx: int, cy: int, story: int, row: int, origin: Vector2, is_window: bool) -> void:
+## A futóindák vonalai egy emeleten (világ-y), alulról fölfelé.
+func _vine_lines(story: int) -> Array:
+	var floor_y := -story * ROWS_PER_FLOOR * _chunk.y
+	return [floor_y - GROUND_LINE * _u, floor_y - _chunk.y, floor_y - 2.0 * _chunk.y, floor_y - 3.0 * _chunk.y + CEILING_LINE * _u]
+
+
+## Ennyivel tér el a futóinda a vonalától az adott x helyen (hullámzik).
+func _runner_offset(x: float) -> float:
+	return RUNNER_AMP * _u * sin(TAU * fposmod(x, _chunk.x) / _u / RUNNER_WAVE)
+
+
+func _bean(file: String) -> Texture2D:
+	return _load("res://assets/bean/%s.png" % file)
+
+
+func _add_vine(nodes: Array, file: String, pos: Vector2, anchor: Vector2, flip := false) -> Sprite2D:
+	var sp: Sprite2D = depth.sprite(_bean(file), S, pos.round(), Rect2(), anchor)
+	sp.flip_h = flip
+	sp.z_index = 3
+	sp.modulate = VINE_TINT
+	nodes.append(sp)
+	return sp
+
+
+## A paszuly indahálójának ebbe a faltömbbe eső része. A tárgyak és az
+## ablakkeretek elé kerül (a fal előtt álló bútorok és díszek mögé).
+func _add_vines(nodes: Array, cx: int, cy: int, story: int, row: int, origin: Vector2, is_window: bool) -> void:
 	var grow := Zones.overgrowth(story)
 	if grow <= 0.0 or story >= Zones.ROOF_STORY:
 		return
-	for n in 2:
-		var h := absi(hash([seed_value, cx, cy, n, 4242]))
-		if float(h % 1000) / 1000.0 >= grow * (0.8 if n == 0 else 0.45):
-			continue
-		var kind := 2 + h / 1000 % 2
-		var anchor := Vector2(0.5, 0.5)
-		var pos := origin + Vector2(_chunk.x * (0.2 + 0.6 * float(h / 4000 % 100) / 100.0), _chunk.y * (0.25 + 0.5 * float(h / 400000 % 100) / 100.0))
-		if row == ROWS_PER_FLOOR - 1 and n == 0:
-			kind = 0                                 # a mennyezetről lóg
-			anchor = Vector2(0.5, 0.0)
-			pos.y = origin.y + SLAB * 0.5 / S
-		elif row == 0 and n == 0 and not is_window:
-			kind = 1                                 # a padlóról kúszik fel
-			anchor = Vector2(0.5, 1.0)
-			pos.y = origin.y + _chunk.y
-		elif is_window:
-			continue
-		var sp: Sprite2D = depth.sprite(_load("res://assets/bean/creeper%d.png" % kind), S, pos.round(), Rect2(), anchor)
-		sp.flip_h = h / 7 % 2 == 0
-		sp.z_index = 3
-		nodes.append(sp)
+	var h := absi(hash([seed_value, cx, cy, 4242]))
+	var lines := _vine_lines(story)
+	var bottom: float = lines[row]
+
+	# futóinda a tömb alján, a legfelső sorban a mennyezet alatt is
+	var sparse := row == 0 or float(h % 100) / 100.0 > grow
+	_add_vine(nodes, "runner3" if sparse else "runner%d" % (h / 100 % RUNNERS), Vector2(origin.x, bottom), Vector2.ZERO).offset = Vector2(0, -RUNNER_CENTER)
+	if row == ROWS_PER_FLOOR - 1:
+		_add_vine(nodes, "runner%d" % (h / 300 % RUNNERS), Vector2(origin.x, lines[3]), Vector2.ZERO).offset = Vector2(0, -RUNNER_CENTER)
+
+	# függőleges inda a tömb bal szélén: összeköti az alatta és a fölötte futót
+	if row > 0 and float(h / 1000 % 1000) / 1000.0 < grow * 0.5:
+		_add_vine(nodes, "riser%d" % (h / 7 % RISERS), Vector2(origin.x, origin.y + _chunk.y), Vector2(0.5, 1.0), h / 11 % 2 == 0)
+
+	var h2 := absi(hash([seed_value, cx, cy, 4243]))
+	var x := origin.x + _chunk.x * (0.15 + 0.7 * float(h2 % 100) / 100.0)
+	if row == 0:
+		# a padlóról az első futóindáig felkúszó inda
+		if float(h2 / 100 % 1000) / 1000.0 < grow * 0.55:
+			_add_vine(nodes, "climber", Vector2(x, origin.y + _chunk.y), Vector2(0.5, 1.0), h2 / 7 % 2 == 0)
+		return
+	if row == ROWS_PER_FLOOR - 1 and float(h2 / 100 % 1000) / 1000.0 < grow * 0.6:
+		# a mennyezet alatti futóindáról lelógó indafüggöny
+		_add_vine(nodes, "curtain", Vector2(x, lines[3] - 4.0 * _u), Vector2(0.5, 0.0), h2 / 7 % 2 == 0)
+	if not is_window and float(h2 / 100000 % 1000) / 1000.0 < grow * 0.35:
+		# levélcsomó a tömb alján futó indán
+		var cx2 := origin.x + _chunk.x * (0.2 + 0.6 * float(h2 / 13 % 100) / 100.0)
+		_add_vine(nodes, "clump", Vector2(cx2, bottom + _runner_offset(cx2) + 2.0 * _u), Vector2(0.5, 1.0), h2 / 17 % 2 == 0)
+
+
+## Ha a tárgyból hajtás nő ki (VINE_PORTS), vékony inda köti a legközelebbi
+## futóindához. A falon lévő képeknél pontosan a futóindáig ér; a fal előtt
+## álló bútoroknál és díszeknél (más mélység) kicsit túlnő rajta, és
+## hajtáscsúcsban végződik, így bármerről nézve keresztezi.
+func _add_port_vine(nodes: Array, tex: Texture2D, s: float, pos: Vector2, anchor: Vector2, story: int) -> void:
+	var key := tex.resource_path.trim_prefix("res://assets/themes/").get_basename()
+	if not VINE_PORTS.has(key):
+		return
+	var port: Vector3 = VINE_PORTS[key]
+	var u: float = depth.PX / s
+	var p := pos + (Vector2(port.x, port.y) - (tex.get_size() * anchor).round()) * u
+	var target := INF
+	for line: float in _vine_lines(story):
+		var y := line + _runner_offset(p.x)
+		if (y - p.y) * port.z > 0.0 and absf(y - p.y) < absf(target - p.y):
+			target = y
+	if target == INF:
+		return
+	var same_layer := is_equal_approx(s, S)
+	var length := maxi(2, roundi(absf(target - p.y) / u + (0.0 if same_layer else PORT_OVERSHOOT)))
+	var stem_tex := _bean("stem")
+	var top := Vector2(p.x, p.y - length * u if port.z < 0.0 else p.y)
+	var stem: Sprite2D = depth.sprite(stem_tex, s, top, Rect2(0, 0, STEM_WIDTH, length))
+	stem.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	stem.z_index = 2
+	if same_layer:
+		stem.modulate = VINE_TINT
+	nodes.append(stem)
+	if not same_layer:
+		var tip: Sprite2D = depth.sprite(_bean("tip"), s, Vector2(p.x, p.y + port.z * length * u), Rect2(), Vector2(0.5, 1.0 if port.z < 0.0 else 0.0))
+		tip.flip_v = port.z > 0.0
+		tip.z_index = 2
+		nodes.append(tip)
 
 
 func _make_chunk(cx: int, cy: int) -> Array:
@@ -292,7 +383,7 @@ func _make_chunk(cx: int, cy: int) -> Array:
 		nodes.append(bb)
 		if _has_sign(cx, cy):
 			_add_sign(nodes, origin + Vector2(_chunk.x * 0.5, _chunk.y * SIGN_Y), "Földszint" if story == 0 else "%d. emelet" % story)
-	_add_creepers(nodes, cx, cy, story, row, origin, is_window)
+	_add_vines(nodes, cx, cy, story, row, origin, is_window)
 	if is_window:
 		return nodes
 
@@ -302,19 +393,20 @@ func _make_chunk(cx: int, cy: int) -> Array:
 	var tex: Texture2D = item["tex"]
 	var pos: Vector2 = item["pos"]
 	var sh_tex := _shadow_tex(tex)
+	var layer_s := S
+	var anchor := Vector2(0.5, 0.5)
 	match item["kind"]:
 		"furn":
-			_add_shadow(nodes, sh_tex, tex, S_FURN, pos, Vector2(0.5, 1.0), shadow)
-			_add_object(nodes, tex, S_FURN, pos, Vector2(0.5, 1.0))
-		"pic":
-			_add_shadow(nodes, sh_tex, tex, S, pos, Vector2(0.5, 0.5), shadow)
-			_add_object(nodes, tex, S, pos, Vector2(0.5, 0.5))
+			layer_s = S_FURN
+			anchor = Vector2(0.5, 1.0)
 		"hang":
-			_add_shadow(nodes, sh_tex, tex, S_DECOR, pos, Vector2(0.5, 0.0), shadow)
-			_add_object(nodes, tex, S_DECOR, pos, Vector2(0.5, 0.0))
+			layer_s = S_DECOR
+			anchor = Vector2(0.5, 0.0)
 		"decor":
-			_add_shadow(nodes, sh_tex, tex, S_DECOR, pos, Vector2(0.5, 0.5), shadow)
-			_add_object(nodes, tex, S_DECOR, pos, Vector2(0.5, 0.5))
+			layer_s = S_DECOR
+	_add_shadow(nodes, sh_tex, tex, layer_s, pos, anchor, shadow)
+	_add_port_vine(nodes, tex, layer_s, pos, anchor, story)
+	_add_object(nodes, tex, layer_s, pos, anchor)
 	return nodes
 
 
@@ -352,7 +444,7 @@ func _add_shadow(nodes: Array, sh_tex: Texture2D, tex: Texture2D, s: float, pos:
 
 func _add_sign(nodes: Array, pos: Vector2, text: String) -> void:
 	var plate: Sprite2D = depth.sprite(SIGN, S, pos, Rect2(), Vector2(0.5, 0.5))
-	plate.z_index = 2
+	plate.z_index = 4                # az indák fölött, hogy olvasható maradjon
 	nodes.append(plate)
 	var label := Label.new()
 	label.text = text
@@ -361,6 +453,6 @@ func _add_sign(nodes: Array, pos: Vector2, text: String) -> void:
 	var text_size := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
 	label.scale = depth.art_scale(S)
 	label.position = pos + Vector2(-roundf(text_size.x * 0.5), -4.0) * _u
-	label.z_index = 3
+	label.z_index = 5
 	depth.layer(S).add_child(label)
 	nodes.append(label)

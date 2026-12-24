@@ -149,8 +149,8 @@ const BEAN_STORY := 8
 ## Mennyire nőtte be a paszuly a szintet (0 = semennyire, 1 = teljesen):
 ## ekkora eséllyel tekeredik inda egy kaparófára, lóg le egy lapról, kúszik a
 ## falra. A laborból indul és ott már mindent behálóz, a 9. és 10. emeletet
-## szinte teljesen beborítja, a háztetőn ritkul; a felhők között már maga a
-## paszuly a kaparófa.
+## szinte teljesen beborítja; a háztetőtől fölfelé nincs kaparófa, ott maga a
+## paszuly a pálya (bean_plan.gd).
 static func overgrowth(floor_index: int) -> float:
 	match floor_index:
 		8:
@@ -159,8 +159,6 @@ static func overgrowth(floor_index: int) -> float:
 			return 0.8
 		10:
 			return 0.95
-		11:
-			return 0.4
 	return 0.0
 
 

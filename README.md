@@ -28,9 +28,21 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
   oldalra haladva sorban jönnek), a kis táblán pedig az, hogy egy egér két jutifalit ér. A szövegek a
   `tools/art/chalk.py` `TIPS` listájában vannak; új tipp után `make_art.py`, és a `zones.gd` `boards` száma.
 - **Égig érő paszuly:** a 8. emeleti laborban félresikerült egy kísérlet: a szétrepedt tartályokból
-  vastag babszárak nőnek ki, áttörik a födémeket és a háztetőt, és a felhők fölé nyúlnak. A 9. és a
-  10. emeletet benőtték az indák, a felhők között pedig maga a paszuly a kaparófa (a lapok
-  bablevelek). Hol kezdődik és mennyire nő be egy szintet: `zones.gd` `BEAN_STORY`, `overgrowth()`.
+  vastag babszárak nőnek ki, áttörik a födémeket és a háztetőt, és a felhők fölé nyúlnak. A vastag
+  szárak közti vékony hajtások is a laborban indulnak (kis törött tartályból), ugyanúgy áttörnek minden
+  födémet, és a tető fölött ezeken nőnek a járható levelek; a felhőszinteken a felhő is felszakad
+  körülöttük. A 8–10. emelet falát egyetlen összefüggő indaháló növi be: emeletenként négy futóinda megy
+  végig a falon, ezeket függőleges indák kötik össze, és ebből nő ki minden más (levélcsomók,
+  indafüggönyök, az ablakokon átnövő szárak, a bútorokból és képekből kinőtt hajtások). Hol kezdődik
+  és mennyire nő be egy szintet: `zones.gd` `BEAN_STORY`, `overgrowth()`; a háló számai a
+  `wall_layer.gd` elején (`VINE_PORTS`: melyik tárgyból hol nő ki hajtás).
+- **Bablevelek kaparófák helyett:** a háztetőtől fölfelé a paszuly levelein kell ugrálni. A vastag
+  szárak között vékony, kanyargó hajtások is nőnek; mindegyikből felváltva jobbra és balra nőnek a
+  levelek (220–440 px), néha kettő szemben. A levelek kerekek, háromféle formájuk (szív alakú, páros,
+  hármas) és négyféle színük van, néhányon katica, csiga, hernyó, virág vagy hüvely. A mászás ritmusa:
+  a szár felé sétálva ugrás, a túloldali levélen fordulás. A levél rugózik, ha Cini ráérkezik.
+  Ellenség csak hosszú levélen jár, és a szár melletti részre nem megy be. A számok: `bean_plan.gd`
+  eleje és `level_generator.gd` `LEAF_…`.
 - **Háztető:** a 10. emelet fölött a háztető jön (cseréptető, kémények, antennák, víztartály,
   ruhaszárító, körben a szomszéd házak teteje). A tető fölött felhőszintek következnek, amíg nincsenek
   újabb zónák. Itt új ellenség repked: a galamb (1 szívet sebez). A tető helye: `zones.gd` `ROOF_STORY`.
@@ -82,6 +94,9 @@ Semmi sincs 1.00-nál közelebb, ezért a cica soha nem kerül platform vagy pad
 A sprite-okat a réteg arányával visszaosztjuk (`depth.gd`), így a képernyőn minden
 rajzpixel egyforma méretű: 1 rajzpixel = 2 képernyőpixel a 720 széles alapnál.
 
+A paszuly járható leveleinek homlokképe a kaparófa-lapok homloklapjával van egy mélységben, mögötte 7
+hátrafelé futó szelet adja a levél tetejét és fonákját; a vékony hajtások az oszlopok mélységében állnak.
+
 ## Grafika
 
 Minden kép pixelgrafika, és kódból készül: a `tools/art/` Python-szkriptjei
@@ -103,7 +118,8 @@ python3 tools/art/make_art.py
 | `tools/art/themes_upper.py` | az 5–10. emelet szobái (konditerem, iskola, patkánynevelde, labor, játszóház, babos lakás) |
 | `tools/art/chalk.py` | a Cicaiskola táblái: krétabetűk, krétarajzok, a játéktippek szövege |
 | `tools/art/posts.py`, `posts_upper.py` | a témához illő kaparófák szintenként (`assets/posts/<id>/`) |
-| `tools/art/bean.py` | az égig érő paszuly: szár, levelek, hüvelyek, indák, a törött tartály (`assets/bean/`) |
+| `tools/art/bean.py` | az égig érő paszuly: szár, levelek, hüvelyek, a törött tartály, a fal indahálójának darabjai (`assets/bean/`) |
+| `tools/art/bean_pads.py` | a paszuly járható levelei, vékony hajtásai, ezek tartálya és áttörései (`assets/bean/`) |
 | `tools/art/hud.py` | szívek, panelek, ikonok |
 | `tools/art/roof.py` | a háztető: mellvéd, tetőtárgyak, szomszéd tetők, felhőpadló, galamb (`assets/roof/`) |
 
@@ -118,11 +134,13 @@ Betűtípus: Press Start 2P (OFL), lásd `fonts/README.md`.
 | `scripts/cat.gd` | cica: mozgás, energia, életek, animáció |
 | `scripts/level_generator.gd` | végtelen pálya szakaszokból: összefüggő macskabútorok, ellenségek, jutifalik |
 | `scripts/zones.gd` | emeletek és szobatémák táblázata, nehézségi esélyek |
-| `scripts/wall_layer.gd` | hátsó fal, témánként más képekkel, díszekkel, bútorokkal |
+| `scripts/wall_layer.gd` | hátsó fal, témánként más képekkel, díszekkel, bútorokkal; a 8–10. emeleten a paszuly indahálója |
 | `scripts/floor_layer.gd`, `floor_slice.gd` | az emeletek padlója (parketta, csempe, villogó táncparkett, cseréptető, felhő) |
 | `scripts/sky_layer.gd` | égbolt, távoli város, felhők |
 | `scripts/roof_layer.gd` | a háztető díszlete: mellvéd, szomszéd háztetők, tetőtárgyak, kéményfüst |
-| `scripts/bean_layer.gd` | az égig érő paszuly szárai a 8. emelettől a felhők fölé, levelekkel és hüvelyekkel |
+| `scripts/bean_layer.gd` | az égig érő paszuly szárai és a hajtások szobákon átmenő része a 8. emelettől, az áttört födémekkel |
+| `scripts/bean_plan.gd` | a háztetőtől fölfelé: hol nőnek a szárak, a hajtások és a járható levelek |
+| `scripts/bean_leaf.gd`, `bean_shoot.gd` | egy járható, rugózó levél; egy hajtás szárának egy darabja |
 | `scripts/pickup.gd` | jutifali és egér |
 | `scripts/enemy.gd` | ellenségek táblázatból: kutya, robotporszívó, tolvaj cica, patkány, laboráns, galamb |
 | `scripts/hud.gd` | szívek, energiacsík, következő koppintás jelző |

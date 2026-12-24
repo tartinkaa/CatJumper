@@ -10,7 +10,12 @@ az assets/bean/ mappába:
   pods.png       lógó babhüvelyek
   base.png       a szár töve: a szétrepedt kísérleti tartály
   hole.png       törmelék ott, ahol a szár áttöri a födémet
-  creeper0..3.png  a falat benövő indák (lelógó, felkúszó, futó, csomó)
+  runner0..3.png a falon végigfutó indák (vízszintesen ismétlődnek; a 3. gyér, gyökérszerű)
+  riser0..1.png  két futóindát összekötő, függőleges inda (egy faltömb magas)
+  curtain.png    a mennyezet alatti futóindáról lelógó indafüggöny
+  climber.png    a padlóról az első futóindáig felkúszó inda
+  clump.png      egy futóindán ülő levélcsomó virágokkal
+  stem.png, tip.png  vékony összekötő inda (függőlegesen ismétlődik) és a hajtáscsúcsa
   wrap.png       a kaparófák oszlopára tekeredő inda (függőlegesen ismétlődik)
   drape.png      a kaparófa-lapokról lelógó indák (3 db, 24x22-es cellák)
 """
@@ -289,12 +294,13 @@ def hole():
 # ---------------------------------------------------------------- a falat benövő indák
 
 def creeper(kind):
-    if kind == 0:
+    """A futóindákhoz kapcsolódó részek: 'curtain', 'climber' vagy 'clump'."""
+    if kind == 'curtain':
         # a mennyezetről lelógó indafüggöny
-        c = Canvas(52, 62)
+        c = Canvas(68, 62)
         rnd = np.random.default_rng(3)
-        for i, (x, ln) in enumerate(((6, 40), (15, 58), (24, 30), (31, 50), (40, 36), (47, 22))):
-            pts = [(x, -1)]
+        for i, (x, ln) in enumerate(((14, 40), (23, 58), (32, 30), (39, 50), (48, 36), (55, 22))):
+            pts = [(x, -5)]
             for k in range(1, 6):
                 pts.append((x + math.sin(k * 1.3 + i) * 2.2, ln * k / 5))
             vine(c, pts, 1.0, 0.6, STALK if i % 2 else STALK_D)
@@ -305,32 +311,20 @@ def creeper(kind):
                      LEAF if (k + i) % 3 else LEAF_Y, veins=False)
             if i in (1, 3):
                 pod(c, pts[-1][0], pts[-1][1] - 1, 8)
-        flower(c, 24, 31, 2.2)
-    elif kind == 1:
+        flower(c, 32, 31, 2.2)
+    elif kind == 'climber':
         # a padlóról felkúszó inda
-        c = Canvas(40, 70)
-        main = [(20, 70), (17, 58), (22, 46), (15, 34), (21, 22), (17, 10), (20, 2)]
+        c = Canvas(52, 70)
+        main = [(26, 70), (23, 58), (28, 46), (21, 34), (27, 22), (23, 10), (26, 2)]
         vine(c, main, 2.2, 0.9)
-        vine(c, [(22, 46), (29, 40), (33, 30), (30, 22)], 1.2, 0.6)
-        vine(c, [(15, 34), (8, 28), (6, 18)], 1.1, 0.6)
-        for (x, y, ln, ang, r) in ((17, 58, 11, math.pi + 0.4, LEAF), (22, 46, 10, 0.5, LEAF_Y), (33, 30, 10, -0.3, LEAF),
-                                   (6, 18, 10, -math.pi / 2 - 0.5, LEAF), (21, 22, 9, 0.2, LEAF), (17, 10, 9, math.pi - 0.2, LEAF_Y),
-                                   (20, 3, 8, -math.pi / 2, LEAF), (8, 28, 8, math.pi - 0.3, LEAF_Y), (30, 22, 7, -1.1, LEAF_Y)):
+        vine(c, [(28, 46), (35, 40), (39, 30), (36, 22)], 1.2, 0.6)
+        vine(c, [(21, 34), (14, 28), (12, 18)], 1.1, 0.6)
+        for (x, y, ln, ang, r) in ((23, 58, 11, math.pi + 0.4, LEAF), (28, 46, 10, 0.5, LEAF_Y), (39, 30, 10, -0.3, LEAF),
+                                   (12, 18, 10, -math.pi / 2 - 0.5, LEAF), (27, 22, 9, 0.2, LEAF), (23, 10, 9, math.pi - 0.2, LEAF_Y),
+                                   (26, 3, 8, -math.pi / 2, LEAF), (14, 28, 8, math.pi - 0.3, LEAF_Y), (36, 22, 7, -1.1, LEAF_Y)):
             leaf(c, x, y, ln, ang, r, veins=ln >= 10)
-        tendril(c, 29, 40, 1, 3.5)
-        tendril(c, 15, 46, -1, 3.0)
-    elif kind == 2:
-        # a falon keresztben futó inda hüvelyekkel
-        c = Canvas(72, 34)
-        main = [(-1, 20), (10, 14), (22, 18), (34, 11), (46, 16), (58, 9), (73, 13)]
-        vine(c, main, 1.9, 1.3)
-        for (x, y, ln, ang, r) in ((10, 14, 11, -1.2, LEAF), (22, 18, 10, 1.1, LEAF_Y), (34, 11, 12, -1.0, LEAF),
-                                   (46, 16, 10, 1.3, LEAF), (58, 9, 9, -0.9, LEAF_Y), (16, 16, 8, 1.6, LEAF), (64, 11, 9, 1.2, LEAF)):
-            leaf(c, x, y, ln, ang, r, veins=ln >= 10)
-        pod(c, 28, 16, 12)
-        pod(c, 52, 13, 10, math.pi / 2 + 0.15)
-        flower(c, 40, 13, 2.3)
-        tendril(c, 4, 18, -1, 3.0)
+        tendril(c, 35, 40, 1, 3.5)
+        tendril(c, 21, 46, -1, 3.0)
     else:
         # sűrű levélcsomó virágokkal
         c = Canvas(46, 40)
@@ -348,6 +342,100 @@ def creeper(kind):
         tendril(c, 12, 26, -1, 3.5)
     c.outline()
     return c
+
+
+# A falon minden inda egyetlen hálóhoz tartozik: emeletenként négy futóinda megy
+# végig vízszintesen (a padló mentén, az ablakok alatt és fölött, a mennyezet
+# alatt), ezeket függőleges indák kötik össze, és ezekből nő ki minden más. A
+# futóindák a vastag szárak mögött haladnak el, így a szár ágainak látszanak.
+# Ugyanezek a számok a scripts/wall_layer.gd állandói (ott rajzpixelben, azaz duplán).
+RUN_W, RUN_H = 48, 30               # egy faltömb széles
+RUN_Y = 13                          # a futóinda középvonala
+RUN_AMP = 2.0                       # ennyit hullámzik
+RUN_WAVE = 24.0                     # hullámhossz: a 12 többszöröseinél épp a középvonalon van
+RISE_W, RISE_H = 28, 64             # egy faltömb magas
+
+
+def run_y(x):
+    """A futóinda magassága a faltömbön belüli x helyen (a középvonaltól mérve)."""
+    return RUN_AMP * math.sin(2 * math.pi * x / RUN_WAVE)
+
+
+def _crop(c, x0, y0, w, h):
+    k = c.k
+    return c.image().crop((x0 * k, y0 * k, (x0 + w) * k, (y0 + h) * k))
+
+
+def runner(kind):
+    """Vízszintesen ismétlődő futóinda. A szára a kép két szélén a középvonalon
+    megy át, a levelei pedig nem lógnak ki a képből, így bármelyik fajta
+    bármelyik mellé kerülhet."""
+    c = Canvas(RUN_W * 3, RUN_H)
+    ramp = STALK_D if kind == 3 else STALK
+    vine(c, [(x, RUN_Y + run_y(x)) for x in range(-2, RUN_W * 3 + 3, 2)], 1.5 if kind == 3 else 1.8, None, ramp)
+    leaves = {
+        0: [(9, 1, 9, 0.4, LEAF), (16, -1, 8, -0.5, LEAF_Y), (24, 1, 10, 0.3, LEAF), (32, -1, 9, -0.3, LEAF), (39, 1, 8, 0.3, LEAF_Y)],
+        1: [(9, 1, 9, 0.3, LEAF), (20, 1, 8, 0.5, LEAF_Y), (31, 1, 10, 0.2, LEAF), (39, -1, 7, -0.4, LEAF)],
+        2: [(9, -1, 8, -0.4, LEAF), (17, 1, 9, 0.4, LEAF), (29, -1, 9, -0.3, LEAF_Y), (40, 1, 9, 0.3, LEAF)],
+        3: [(12, 1, 7, 0.5, LEAF), (34, -1, 6, -0.5, LEAF_Y)],
+    }[kind]
+    for ox in (RUN_W,):
+        for (x, up, ln, lean, lr) in leaves:
+            leaf(c, ox + x, RUN_Y + run_y(x) - up * 1.2, ln, -up * math.pi / 2 + lean, lr, veins=ln >= 10)
+        if kind == 1:
+            pod(c, ox + 14, RUN_Y + run_y(14) + 1, 11); pod(c, ox + 38, RUN_Y + run_y(38) + 1, 9, math.pi / 2 + 0.15)
+        elif kind == 2:
+            flower(c, ox + 23, RUN_Y + run_y(23) - 3.5, 2.3)
+            tendril(c, ox + 35, RUN_Y + run_y(35) + 2, 1, 3.0)
+        elif kind == 3:
+            for x in (5, 22, 41):                          # apró léggyökerek
+                vine(c, [(ox + x, RUN_Y + run_y(x)), (ox + x - 1, RUN_Y + run_y(x) + 3), (ox + x + 0.5, RUN_Y + run_y(x) + 5.5)], 0.8, 0.5, STALK_D)
+    c.outline()
+    return _crop(c, RUN_W, 0, RUN_W, RUN_H)
+
+
+def riser(kind):
+    """Két futóindát összekötő, függőleges inda: alul és felül épp a kép közepén
+    ér véget (ott, ahol a futóinda is a középvonalán van)."""
+    c = Canvas(RISE_W, RISE_H * 3)
+    cx = RISE_W / 2
+    path = lambda y: cx + 1.8 * math.sin(2 * math.pi * y / 32.0)
+    vine(c, [(path(y), y) for y in range(-2, RISE_H * 3 + 3, 2)], 1.6, None, STALK)
+    spots = [(6, 1, 9), (17, -1, 8), (28, 1, 9), (40, -1, 9), (51, 1, 8), (58, -1, 8)] if kind == 0 else [(9, -1, 9), (30, 1, 8), (38, -1, 8), (56, 1, 9)]
+    for oy in (RISE_H,):
+        for i, (y, side, ln) in enumerate(spots):
+            leaf(c, path(y) + side * 1.2, oy + y, ln, (-0.35 if side > 0 else math.pi + 0.35), LEAF if i % 3 else LEAF_Y, veins=False)
+        if kind == 1:
+            flower(c, path(21) + 3, oy + 21, 2.3)
+            pod(c, path(47) + 1.5, oy + 47, 10, math.pi / 2 - 0.2)
+            tendril(c, path(14) + 1.5, oy + 14, 1, 3.0)
+    c.outline()
+    return _crop(c, 0, RISE_H, RISE_W, RISE_H)
+
+
+def stem():
+    """Vékony összekötő inda apró levelekkel (függőlegesen ismétlődik): a
+    bútorokból, képekből kinőtt hajtásokat köti a legközelebbi futóindához."""
+    w, h = 8, 24
+    c = Canvas(w, h * 3)
+    path = lambda y: w / 2 + 0.7 * math.sin(2 * math.pi * y / h)
+    vine(c, [(path(y), y) for y in range(-2, h * 3 + 3, 2)], 1.1, None, STALK)
+    for oy in (0, h, h * 2):
+        leaf(c, path(5) + 0.8, oy + 5, 3.6, -0.4, LEAF, veins=False)
+        leaf(c, path(17) - 0.8, oy + 17, 3.6, math.pi + 0.4, LEAF_Y, veins=False)
+    c.outline()
+    return _crop(c, 0, h, w, h)
+
+
+def tip():
+    """Hajtáscsúcs: itt ér véget egy összekötő inda (a kép alja közepén csatlakozik)."""
+    c = Canvas(12, 10)
+    vine(c, [(6, 11), (6, 6), (5.5, 3)], 1.1, 0.6)
+    leaf(c, 6, 6, 5, -0.5, LEAF, veins=False)
+    leaf(c, 6, 5, 5, math.pi + 0.5, LEAF_Y, veins=False)
+    leaf(c, 5.5, 3.5, 4, -math.pi / 2 + 0.1, LEAF, veins=False)
+    c.outline()
+    return c.image()
 
 
 # ---------------------------------------------------------------- inda a kaparófákon (1x)
@@ -410,8 +498,14 @@ def build_all():
             files['pods.png'] = pods().image()
             files['base.png'] = base().image()
             files['hole.png'] = hole().image()
+            for kind in ('curtain', 'climber', 'clump'):
+                files[f'{kind}.png'] = creeper(kind).image()
             for i in range(4):
-                files[f'creeper{i}.png'] = creeper(i).image()
+                files[f'runner{i}.png'] = runner(i)
+            for i in range(2):
+                files[f'riser{i}.png'] = riser(i)
+            files['stem.png'] = stem()
+            files['tip.png'] = tip()
         files['wrap.png'] = wrap().image()
         files['drape.png'] = drape()
         return files

@@ -48,6 +48,8 @@ var walk_phase := 0.0
 var _sprite: Sprite2D
 var _zzz: Sprite2D
 var _shape: CollisionShape2D
+var ground: Object = null       # amin éppen áll (levegőben null)
+var ground_dip := 0.0           # a paszuly rugózó levele ennyivel süllyedt meg alatta (csak a rajzhoz)
 var _was_rising := false
 
 
@@ -137,13 +139,32 @@ func _physics_process(delta: float) -> void:
 	invuln = maxf(0.0, invuln - delta)
 	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 	velocity.x = dir * WALK_SPEED
+	var fall_speed := velocity.y
 	move_and_slide()
+	_update_ground(fall_speed)
 	if _was_rising and velocity.y >= 0.0 and not is_on_floor():
 		_ledge_help()
 	_was_rising = velocity.y < 0.0
 	if is_on_floor():
 		walk_phase += delta * 11.0
 	_update_sprite()
+
+
+## Megjegyzi, min áll Cini, és szól a paszuly levelének, ha most érkezett rá.
+func _update_ground(fall_speed: float) -> void:
+	var now: Object = null
+	if is_on_floor():
+		now = ground
+		for i in get_slide_collision_count():
+			var hit := get_slide_collision(i)
+			if hit.get_normal().y < -0.5:
+				now = hit.get_collider()
+	if now == ground:
+		return
+	ground = now
+	ground_dip = 0.0
+	if now is Node and now.is_in_group("bean_leaf"):
+		now.land(self, fall_speed)
 
 
 ## Az ugrás tetőpontján: ha Cini már belelóg egy lapba vagy padlóba, és csak
@@ -172,6 +193,7 @@ func _update_sprite() -> void:
 		col = 0
 	_sprite.frame_coords = Vector2i(col, 1 if tired else 0)
 	_sprite.flip_h = dir < 0
+	_sprite.position.y = ground_dip
 	_sprite.visible = not (invuln > 0.0 and int(invuln * 12.0) % 2 == 0)
 	_zzz.visible = tired and alive
 	if _zzz.visible:
