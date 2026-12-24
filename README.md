@@ -67,6 +67,10 @@ iPhone-on Safariban, Androidon Chrome-ban nyisd meg. Ha ikonként szeretnéd a k
 iPhone-on Megosztás → **Főképernyőhöz adás**, Androidon ⋮ → **Hozzáadás a kezdőképernyőhöz**.
 
 Egyszeri beállítás a GitHubon: **Settings → Pages → Source: GitHub Actions**.
+
+Az oldal induláskor megnézi, van-e újabb változat, és ha igen, azt tölti be. Ha a játék nyitva maradt egy
+lapon, visszatéréskor egy „Új változat érhető el” gomb jelenik meg (`.github/web/frissites.js`).
+
 A készítés lépései: `.github/workflows/web.yml` és `.github/web/build.sh`.
 
 ## Pszeudo-3D
