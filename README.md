@@ -49,7 +49,9 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
   egyen van, azon is egyetlen (nagyjából 3000 px-enként egy). A ritkaság: `bean_plan.gd` `SPRING_…`, a
   dobás magassága: `bean_leaf.gd` `LAUNCH_HEIGHT`.
 - **Háztető:** a 10. emelet fölött a háztető jön (cseréptető, kémények, antennák, víztartály,
-  ruhaszárító, körben a szomszéd házak teteje). A tető fölött felhőszintek következnek, amíg nincsenek
+  ruhaszárító). A mellvéd mögött a város látszik három rétegben: hátul hatalmas, halvány tornyok, középen
+  közepes házak, elöl kis, részletes házsor. Messze vannak, ezért ugráskor alig mozdulnak (`city_layer.gd`
+  `SPEEDS`: hátul a leglassabb, elöl a leggyorsabb), és feljebb, a felhők között belevesznek az égbe. A tető fölött felhőszintek következnek, amíg nincsenek
   újabb zónák. Itt új ellenség repked: a galamb (1 szívet sebez). A tető helye: `zones.gd` `ROOF_STORY`.
 - Cini, az ellenségek és a jutifalik nem a lapok és padlók legszélén, hanem két réteggel beljebb állnak.
   Ugrás és esés közben Cini mindennek az elejére kerül, így a lapok előtt ugrik át. Ha az ugrás tetején már csak kevés hiányzik egy lap
@@ -88,8 +90,9 @@ látszanak, a képernyő közepe az enyészpont.
 
 | Mélység (arány) | Mi van ott |
 |---|---|
-| 0.12 | távoli panelházak |
-| 0.25 | felhők (csak magasan, hogy sose kerüljenek a háztetők alá) |
+| 0.018 / 0.035 / 0.06 | a háztetőről látszó város hátsó, középső és első házsora (`city_layer.gd`) |
+| 0.12 | távoli panelházak az alsó emeletek ablakaiban |
+| 0.25 | felhők (csak magasan, hogy sose kerüljenek a háztetők alá); a háztetőn helyettük lassú, távoli felhők (0.01) |
 | 0.75 | hátsó fal: tapéta vagy csempe, ablakok (átlátszó üveggel), képek, emelettáblák |
 | 0.78 | padlón álló bútorok |
 | 0.80 | fali polcok és díszek, mennyezetről lógó tükörgömb |
@@ -133,7 +136,8 @@ python3 tools/art/make_art.py
 | `tools/art/bean.py` | az égig érő paszuly: szár, levelek, hüvelyek, a törött tartály, a fal indahálójának darabjai (`assets/bean/`) |
 | `tools/art/bean_pads.py` | a paszuly járható levelei, vékony hajtásai, ezek tartálya és áttörései (`assets/bean/`) |
 | `tools/art/hud.py` | szívek, panelek, ikonok |
-| `tools/art/roof.py` | a háztető: mellvéd, tetőtárgyak, szomszéd tetők, felhőpadló, galamb (`assets/roof/`) |
+| `tools/art/roof.py` | a háztető: mellvéd, tetőtárgyak, felhőpadló, galamb (`assets/roof/`) |
+| `tools/art/city.py` | a háztetőről látszó város három rétege (`assets/roof/city_*.png`) |
 
 Betűtípus: Press Start 2P (OFL), lásd `fonts/README.md`.
 
@@ -149,7 +153,8 @@ Betűtípus: Press Start 2P (OFL), lásd `fonts/README.md`.
 | `scripts/wall_layer.gd` | hátsó fal, témánként más képekkel, díszekkel, bútorokkal; a 8–10. emeleten a paszuly indahálója |
 | `scripts/floor_layer.gd`, `floor_slice.gd` | az emeletek padlója (parketta, csempe, villogó táncparkett, cseréptető, felhő) |
 | `scripts/sky_layer.gd` | égbolt, távoli város, felhők |
-| `scripts/roof_layer.gd` | a háztető díszlete: mellvéd, szomszéd háztetők, tetőtárgyak, kéményfüst |
+| `scripts/roof_layer.gd` | a háztető díszlete: mellvéd, tetőtárgyak, kéményfüst |
+| `scripts/city_layer.gd` | a háztetőről látszó, alig mozduló város három rétege és a távoli felhők |
 | `scripts/bean_layer.gd` | az égig érő paszuly szárai és a hajtások szobákon átmenő része a 8. emelettől, az áttört födémekkel |
 | `scripts/bean_plan.gd` | a háztetőtől fölfelé: hol nőnek a szárak, a hajtások és a járható levelek |
 | `scripts/bean_leaf.gd`, `bean_shoot.gd` | egy járható, rugózó levél; egy hajtás szárának egy darabja |

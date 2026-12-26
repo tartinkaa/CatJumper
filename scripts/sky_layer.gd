@@ -1,9 +1,11 @@
 ## Kilátás az ablakokon át: égbolt, távoli panelházak (0.12) és felhők (0.25).
 ## Minél távolabbi egy réteg, annál lassabban mozdul a kamerával.
 ## Felhő csak olyan magasan van, ahol a képernyőn már soha nem kerülhet a
-## háztetők vonala alá (kb. a 3. emelettől látszanak, fent az égen).
+## háztetők vonala alá (kb. a 3. emelettől látszanak, fent az égen). A háztetőn
+## eltűnnek: ott a város fölött külön, távoli felhők vannak (city_layer.gd).
 extends Node
 
+const CityLayer := preload("res://scripts/city_layer.gd")
 const SKY := preload("res://assets/sky.png")
 const SKYLINE := preload("res://assets/skyline.png")
 const CLOUDS := preload("res://assets/clouds.png")
@@ -68,8 +70,11 @@ func update_around(center: Vector2, view: Vector2) -> void:
 				var pos := Vector2(cx, cy) * CLOUD_CELL + Vector2(h / 16 % 900, h / 4096 % 700)
 				node = depth.sprite(CLOUDS, S_CLOUD, pos, Rect2((h / 3 % 3) * 72, 0, 72, 24), Vector2.ZERO)
 			_clouds[k] = node
+	var alpha := CityLayer.near_clouds(center.y)
 	for k in _clouds.keys():
 		if k.x < x0 - 1 or k.x > x1 + 1 or k.y < y0 - 1 or k.y > y1 + 1:
 			if _clouds[k] != null:
 				_clouds[k].queue_free()
 			_clouds.erase(k)
+		elif _clouds[k] != null:
+			_clouds[k].modulate.a = alpha

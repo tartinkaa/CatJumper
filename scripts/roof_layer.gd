@@ -1,24 +1,20 @@
 ## A háztető díszlete (a 10. emelet fölött, lásd zones.gd ROOF_STORY):
-## hátul a szomszéd házak teteje, előtte téglamellvéd, a tetőn pedig kémények,
-## antennák, víztartály, ruhaszárító és más tárgyak (tools/art/roof.py).
+## hátul téglamellvéd, a tetőn pedig kémények, antennák, víztartály,
+## ruhaszárító és más tárgyak (tools/art/roof.py). A mellvéd mögötti város a
+## city_layer.gd dolga.
 ##
 ## A tárgyak a fal mélysége (0.75) és a játéksík között állnak, így Cini és a
-## kaparófák mindig előttük látszanak. A szomszéd házak a mellvéd mögött
-## vannak; a kamerával lassabban mozdulnak, és ahogy Cini feljebb mászik,
-## lesüllyednek a tető széle mögé, ettől távolinak látszanak.
+## kaparófák mindig előttük látszanak.
 extends Node
 
 const Zones := preload("res://scripts/zones.gd")
 const PARAPET := preload("res://assets/roof/parapet.png")
-const ROOFTOPS := preload("res://assets/roof/rooftops.png")
 const SMOKE := preload("res://assets/roof/smoke.png")
 
-const S := 0.75                      # a mellvéd és a háttér mélysége (mint a szobák fala)
+const S := 0.75                      # a mellvéd mélysége (mint a szobák fala)
 const OBJECT_DEPTHS := [0.78, 0.84, 0.90]
 const SLOT_W := 620.0                # egy tárgyhely szélessége (világ-px); helyenként legfeljebb egy tárgy
 const KEEP_RANGE := 2200.0           # ennél messzebbről (függőlegesen) a tető díszlete nem létezik
-const TOPS_PARALLAX := 0.45          # a szomszéd házak ennyire "ragadnak" a kamerához (0 = a tetővel mozog)
-const TOPS_SINK := 0.3               # ennyivel süllyednek, ahogy a kamera a tető fölé emelkedik
 const SMOKE_FRAME_TIME := 0.32
 ## A tárgyak árnyéka a tetőn (az árnyékkép SHADOW_PAD képponttal nagyobb a tárgynál).
 const SHADOW_PAD := 16.0
@@ -43,8 +39,6 @@ var depth: Node
 var seed_value := 0
 var _u := 1.0                        # egy rajzpixel a 0.75-ös réteg egységeiben
 var _roof_y := 0.0
-var _tops: Sprite2D
-var _tops_tile_w := 1.0
 var _parapet: Sprite2D
 var _parapet_tile_w := 1.0
 var _slots := {}                     # tárgyhely sorszáma -> Array[Node]
@@ -57,19 +51,11 @@ func build() -> void:
 	_u = depth.PX / S
 	_roof_y = Zones.floor_y(Zones.ROOF_STORY)
 
-	var tiles := 8
-	var ts := ROOFTOPS.get_size()
-	_tops_tile_w = ts.x * _u
-	_tops = depth.sprite(ROOFTOPS, S, Vector2(0, _roof_y), Rect2(0, 0, ts.x * tiles, ts.y), Vector2(0.0, 1.0))
-	_tops.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	_tops.z_index = -10              # a szobák fala és a mellvéd mögött
-
 	var ps := PARAPET.get_size()
 	_parapet_tile_w = ps.x * _u
 	_parapet = depth.sprite(PARAPET, S, Vector2(0, _roof_y), Rect2(0, 0, ps.x * 24, ps.y), Vector2(0.0, 1.0))
 	_parapet.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_parapet.z_index = 3
-	_tops.visible = false
 	_parapet.visible = false
 
 
@@ -96,7 +82,6 @@ func _process(delta: float) -> void:
 
 func update_around(center: Vector2, view: Vector2) -> void:
 	var near := absf(center.y - _roof_y) < KEEP_RANGE
-	_tops.visible = near
 	_parapet.visible = near
 	if not near:
 		for k in _slots.keys():
@@ -106,13 +91,6 @@ func update_around(center: Vector2, view: Vector2) -> void:
 	# mellvéd: a kamerával együtt lépked (csempénként), így végtelen
 	var half_w := view.x * 0.5 / S
 	_parapet.position.x = (floorf((center.x - half_w) / _parapet_tile_w) - 2.0) * _parapet_tile_w
-
-	# szomszéd házak: vízszintesen lassabban mozdulnak, függőlegesen lesüllyednek
-	var shift := center.x * TOPS_PARALLAX
-	var local := center.x - shift
-	_tops.position.x = shift + (floorf((local - half_w) / _tops_tile_w) - 1.0) * _tops_tile_w
-	var above := maxf(0.0, _roof_y - center.y)
-	_tops.position.y = _roof_y + minf(above * TOPS_SINK, ROOFTOPS.get_height() * _u)
 
 	# tárgyak
 	var reach := view.x * 0.5 / OBJECT_DEPTHS[0] + SLOT_W
