@@ -37,7 +37,7 @@ const THEMES := [
 	{
 		"id": "disco", "name": "Macskadiszkó",
 		"pictures": 3, "decor": 2, "furniture": 2, "hang": [0], "shadow": Color(0.0, 0.0, 0.05, 0.4),
-		"floor": {"style": "disco", "size": 64.0, "tones": [Color("ff4fa3"), Color("35d0ff"), Color("ffd23f"), Color("8a5cff"), Color("3df28b"), Color("2a1a4a")], "seam": Color("160c2e"), "face": Color("24143f"), "edge": Color("ff8fd0")},
+		"floor": {"style": "disco", "size": 64.0, "tones": [Color("ff4fa3"), Color("35d0ff"), Color("ffd23f"), Color("8a5cff"), Color("3df28b"), Color("2a1a4a")], "seam": Color("160c2e"), "face": Color("24143f"), "edge": Color("4b3e61")},
 		"ceiling": Color("2b1c4d"),
 	},
 	{

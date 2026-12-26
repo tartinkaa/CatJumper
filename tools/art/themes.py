@@ -1810,7 +1810,7 @@ def konyha():
 
 
 def disco():
-    return {'wall': lambda: disco_wall(), 'baseboard': lambda: baseboard(BLACK, stripe='#ff4fa3'), 'window': lambda: disco_window(),
+    return {'wall': lambda: disco_wall(), 'baseboard': lambda: baseboard(BLACK), 'window': lambda: disco_window(),
             'pic': [lambda: pic_dj(), lambda: pic_gold_record(), lambda: neon_miau()],
             'decor': [lambda: disco_ball(), lambda: neon_paw()], 'furn': [lambda: speaker(), lambda: dj_booth()]}
 
