@@ -8,12 +8,20 @@
 ##
 ## Ha Cini ráugrik, a levél rugózik egyet. Ez csak látvány: az ütközőteste nem
 ## mozdul, Cini képe viszont együtt süllyed a levéllel (cat.gd ground_dip).
+##
+## A ritka ugratós levél (leaf["spring"], pink, alatta rugóval) mélyebbre süllyed,
+## aztán egy egész szinttel feljebb dobja Cinit.
 extends StaticBody2D
+
+const Zones := preload("res://scripts/zones.gd")
 
 const FRONT := preload("res://assets/bean/leaf_front.png")
 const BACK := preload("res://assets/bean/leaf_back.png")
 const PETIOLE := preload("res://assets/bean/petiole.png")
 const EXTRA := preload("res://assets/bean/leaf_extra.png")
+const SPRING_FRONT := preload("res://assets/bean/spring_front.png")
+const SPRING_BACK := preload("res://assets/bean/spring_back.png")
+const SPRING_COIL := preload("res://assets/bean/spring_coil.png")
 
 const WIDTHS_ART := [110, 130, 150, 180, 220]     # rajzpixel; a bean_plan.gd LEAF_WIDTHS fele
 const COLORS := 4                    # zöld, sárgászöld, kékeszöld, lila erű
@@ -35,6 +43,17 @@ const SPRING := 220.0
 const DAMPING := 9.0
 const MAX_DIP := 14.0
 
+# Az ugratós levél:
+const LAUNCH_HEIGHT := Zones.FLOOR_HEIGHT + 20.0   # ennyivel dobja följebb Cinit: egy szint és egy kis ráhagyás
+const LAUNCH_DELAY := 0.1            # ennyi ideig süllyed, mielőtt dob
+const LAUNCH_DIP_SPEED := 420.0
+const LAUNCH_KICK := -520.0          # dobáskor a levél így csapódik vissza
+const COIL_W := 30.0
+const COIL_H := 60.0
+const COIL_DROP := 12.0              # a rugó teteje ennyi rajzpixellel van a járószint alatt (a levél mögött)
+const COIL_STEP := 0.01              # és ennyivel mélyebben a homlokképnél
+const IDLE_BOB := 2.0                # hívogatóan le-föl mozog, amíg senki nincs rajta (rajzpixel)
+
 var depth: Node
 var leaf: Dictionary                 # a bean_plan.gd leaves() egy eleme
 var front_s := 1.0                   # a homlokkép mélysége (ugyanott, ahol a kaparófák homloklapja)
@@ -46,6 +65,9 @@ var _rest: PackedFloat32Array = []   # a képek nyugalmi y-ja
 var _dip := 0.0
 var _speed := 0.0
 var _rider: Node2D = null
+var _coil: Sprite2D = null           # csak az ugratós levélnek van rugója
+var _launch_in := 0.0                # ennyi idő múlva dob; 0 = nem készül dobni
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -66,10 +88,13 @@ func _ready() -> void:
 
 	# hátulról előre: a hátsó szeletek, a levélnyél, a homlokkép, a dísz
 	var art_w: int = WIDTHS_ART[wi]
-	var row := (color * SHAPES + form) * WIDTHS_ART.size() + wi
+	var spring: bool = leaf["spring"]
+	var row := wi if spring else (color * SHAPES + form) * WIDTHS_ART.size() + wi
+	var front_tex := SPRING_FRONT if spring else FRONT
+	var back_tex := SPRING_BACK if spring else BACK
 	for j in range(BACK_SLICES - 1, -1, -1):
 		var region := Rect2(j * CELL_W, row * BACK_H, art_w, BACK_H)
-		var back: Sprite2D = depth.sprite(BACK, front_s - BACK_STEP * (j + 1), position, region)
+		var back: Sprite2D = depth.sprite(back_tex, front_s - BACK_STEP * (j + 1), position, region)
 		back.offset.y = -1.0 - BACK_TILT * (j + 1)
 		var shade := lerpf(1.0, 0.9, float(j) / (BACK_SLICES - 1))
 		back.modulate = Color(shade, shade, shade)
@@ -77,13 +102,17 @@ func _ready() -> void:
 	var stalk: Sprite2D = depth.sprite(PETIOLE, front_s - PETIOLE_STEP, Vector2(leaf["stem"], position.y))
 	stalk.offset = Vector2(-PETIOLE_ROOT.x if side > 0 else PETIOLE_ROOT.x - PETIOLE.get_width(), 0.0)
 	_add(stalk, side)
-	var front: Sprite2D = depth.sprite(FRONT, front_s, position, Rect2(0, row * FRONT_H, art_w, FRONT_H))
+	if spring:
+		_coil = depth.sprite(SPRING_COIL, front_s - COIL_STEP, position, Rect2(COIL_W, 0, COIL_W, COIL_H))
+		_coil.offset.y = COIL_DROP
+		_add(_coil, side)
+	var front: Sprite2D = depth.sprite(front_tex, front_s, position, Rect2(0, row * FRONT_H, art_w, FRONT_H))
 	front.offset.y = -SURFACE
 	_add(front, side)
 	if extra >= 0:
 		var pos := position + Vector2(side * w * 0.12, EXTRA_DROP[extra])
 		_add(depth.sprite(EXTRA, front_s, pos, Rect2(extra * EXTRA_CELL, 0, EXTRA_CELL, EXTRA_CELL)), side)
-	set_physics_process(false)
+	set_physics_process(spring)
 
 
 func _add(sp: Sprite2D, side: int) -> void:
@@ -103,7 +132,11 @@ func _exit_tree() -> void:
 ## Cini ráérkezett (cat.gd hívja), impact = az esés sebessége.
 func land(cat: Node2D, impact: float) -> void:
 	_rider = cat
-	_speed += clampf(impact * 0.22, 40.0, 190.0)
+	if _coil != null:
+		_speed = LAUNCH_DIP_SPEED
+		_launch_in = LAUNCH_DELAY
+	else:
+		_speed += clampf(impact * 0.22, 40.0, 190.0)
 	set_physics_process(true)
 
 
@@ -113,19 +146,37 @@ func _release() -> void:
 	_rider = null
 
 
+func _launch() -> void:
+	_speed = LAUNCH_KICK
+	if is_instance_valid(_rider):
+		_rider.launch(global_position.y - LAUNCH_HEIGHT)
+
+
 func _physics_process(delta: float) -> void:
+	if _launch_in > 0.0:
+		_launch_in -= delta
+		if _launch_in <= 0.0:
+			_launch()
 	_speed += (-SPRING * _dip - DAMPING * _speed) * delta
 	_dip = clampf(_dip + _speed * delta, -MAX_DIP * 0.5, MAX_DIP)
 	if absf(_dip) < 0.4 and absf(_speed) < 6.0:
 		_dip = 0.0
 		_speed = 0.0
-		set_physics_process(false)
+		if _coil == null:
+			set_physics_process(false)
+	var shown := _dip
+	if _coil != null:
+		_time += delta
+		if not is_instance_valid(_rider):
+			shown += sin(_time * 4.0) * IDLE_BOB * depth.PX
+		var pose := 0 if shown > 4.0 else (2 if shown < -3.0 else 1)     # összenyomva, kinyúlva, nyugalomban
+		_coil.region_rect.position.x = pose * COIL_W
 	# egész rajzpixelenként mozdul, hogy a pixelgrafika éles maradjon
-	var step: float = roundf(_dip / depth.PX) * depth.PX
+	var step: float = roundf(shown / depth.PX) * depth.PX
 	for i in _parts.size():
 		_parts[i].position.y = _rest[i] + step
 	if is_instance_valid(_rider):
 		if _rider.ground == self:
 			_rider.ground_dip = step
-		else:
+		elif _launch_in <= 0.0:      # dobás előtt akkor is megmarad, ha közben lelépett
 			_rider = null

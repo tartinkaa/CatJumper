@@ -43,6 +43,11 @@ Pszeudo-3D-s 2D platformer, részletes pixelgrafikával.
   a szár felé sétálva ugrás, a túloldali levélen fordulás. A levél rugózik, ha Cini ráérkezik.
   Ellenség csak hosszú levélen jár, és a szár melletti részre nem megy be. A számok: `bean_plan.gd`
   eleje és `level_generator.gd` `LEAF_…`.
+- **Ugratós levél:** minden második felhőszinten (2., 4., 6. … felhő) nő néhány ritka, pink levél arany
+  nyilakkal, alatta rugóval. Ha Cini rálép, a levél lesüllyed, és egy egész szinttel feljebb dobja. Az
+  ugrás ingyen van, és amíg Cini emelkedik, az ellenségek nem bántják. Négy egymás melletti tőből csak
+  egyen van, azon is egyetlen (nagyjából 3000 px-enként egy). A ritkaság: `bean_plan.gd` `SPRING_…`, a
+  dobás magassága: `bean_leaf.gd` `LAUNCH_HEIGHT`.
 - **Háztető:** a 10. emelet fölött a háztető jön (cseréptető, kémények, antennák, víztartály,
   ruhaszárító, körben a szomszéd házak teteje). A tető fölött felhőszintek következnek, amíg nincsenek
   újabb zónák. Itt új ellenség repked: a galamb (1 szívet sebez). A tető helye: `zones.gd` `ROOF_STORY`.

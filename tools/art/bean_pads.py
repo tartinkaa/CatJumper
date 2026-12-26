@@ -14,6 +14,9 @@ Minden szélességhez SHAPES forma és len(LOOKS) színváltozat készül.
   leaf_front.png   soronként egy levél: (szín * SHAPES + forma) * szélességek + szélesség
   leaf_back.png    ugyanígy, oszloponként egy-egy szelet elölről hátrafelé
   petiole.png      levélnyél: a szárból ível fel a levél tövéhez
+  spring_front.png, spring_back.png   a ritka ugratós levél (pink, arany szegéllyel
+                   és fölfelé mutató nyilakkal): soronként egy szélesség, mint fent
+  spring_coil.png  az ugratós levél alatti rugó, 3 állás: összenyomva, nyugalomban, kinyúlva
   leaf_extra.png   apró díszek a levelen: katica, babhüvely, virág, csiga, hernyó
   shoot.png        a vékony hajtás fonott szára (függőlegesen ismétlődik)
   shoot_base.png   törött cserepek ott, ahol a hajtás áttöri a háztetőt
@@ -39,6 +42,8 @@ BUG = Ramp(['#a01c1c', '#d8322a', '#f05a40', '#ffb09a'], '#3a0e0e')
 SHELL = Ramp(['#7a4a22', '#a86a30', '#d09a50', '#f0cc88'], '#3f2410')
 SNAIL = Ramp(['#8a7a5a', '#b0a07a', '#d2c49c', '#efe6c8'], '#4a3f2a')
 WORM = Ramp(['#8a9a1c', '#b4c62c', '#d8e84c', '#f4fa9c'], '#4a5210')
+SPRING = Ramp(['#a01f62', '#d63a86', '#f56aa8', '#ffb0d0'], '#5a0f38')    # ugratós levél
+GOLD = Ramp(['#b87a18', '#e8a828', '#ffd24a', '#fff2a0'], '#6a3f0a')
 CLOUD = Ramp(['#a9c9e2', '#cfe3f2', '#ecf5fb', '#ffffff'], '#7fa9cc')
 PLANK = Ramp(['#6e4626', '#94633a', '#b9814a', '#d9a86c'], '#3a2412')
 
@@ -215,6 +220,73 @@ def backs():
                 for j in range(BACK_SLICES):
                     out.paste(leaf_back(wi, sh, look, j), (j * CELL_W, ((li * SHAPES + sh) * len(WIDTHS) + wi) * BACK_H))
     return out
+
+
+# Az ugratós levél: SPRING_WIDTHS ugyanaz, mint a scripts/bean_leaf.gd SPRING_WIDTHS.
+SPRING_LOOK = dict(r=SPRING, vein=None)
+SPRING_WIDTHS = 3           # a három legrövidebb szélességben készül
+SPRING_FORMS = [1, 0, 0]    # szélességenként a levél formája (layout)
+COIL_W, COIL_H = 30, 60
+
+
+def spring_front(wi):
+    """Az ugratós levél eleje: arany szegély és fölfelé mutató nyilak."""
+    w = WIDTHS[wi]
+    shape = SPRING_FORMS[wi]
+    im = np.array(leaf_front(wi, shape, SPRING_LOOK))
+    parts, _ = layout(wi, shape)
+    depth = [max(RIB, min(MAX_FRONT, int(round(column(parts, x)[0])))) for x in range(w)]
+    for x in range(1, w):
+        n = depth[x]
+        if n > RIB + 4:                                    # a szegély követi a levél ívét
+            for k, col in ((n - 1, GOLD[0]), (n - 2, GOLD[1]), (n - 3, GOLD[2])):
+                im[SURFACE + k, x] = col
+        im[SURFACE, x] = GOLD[3]
+        im[SURFACE + 1, x] = GOLD[2]
+    mid = w // 2
+    for cx in (mid - 30, mid, mid + 30):                   # dupla nyíl, a középső nagyobb
+        size = 8 if cx == mid else 6
+        for top in (6, 13):
+            for d in range(-size, size + 1):
+                for t in range(4):
+                    y = top + abs(d) + t
+                    if 0 <= cx + d < w and y < depth[cx + d] - 4:
+                        im[SURFACE + y, cx + d] = GOLD[3] if t < 2 else (GOLD[2] if t == 2 else SPRING[0])
+    return Image.fromarray(im)
+
+
+def spring_coil(turns_h):
+    """Csavarodó kacs-rugó, turns_h képpont hosszan; a teteje a levél mögé bújik."""
+    c = Canvas(COIL_W, COIL_H)
+    cx, turns = COIL_W / 2, 4
+    steps = 240
+    for front in (False, True):                            # előbb a hátsó, aztán az elülső ívek
+        for i in range(steps):
+            a = i / steps * turns * math.tau
+            if (math.sin(a) >= 0) != front:
+                continue
+            rad = 9.5 - 3.0 * i / steps
+            x = cx + math.cos(a) * rad
+            y = 2 + turns_h * i / steps + math.sin(a) * 1.6
+            ramp = GOLD if front else STALK_D
+            c.fill(c.ellipse(x, y, 1.7, 1.7), ramp[1])
+            if front:
+                c.px(int(x), int(y - 1), ramp[3] if math.cos(a) < 0.3 else ramp[2])
+    c.outline(GOLD.line, sel=False)
+    return c.image()
+
+
+def spring_sheets():
+    front = Image.new('RGBA', (CELL_W, FRONT_H * SPRING_WIDTHS), (0, 0, 0, 0))
+    back = Image.new('RGBA', (CELL_W * BACK_SLICES, BACK_H * SPRING_WIDTHS), (0, 0, 0, 0))
+    for wi in range(SPRING_WIDTHS):
+        front.paste(spring_front(wi), (0, wi * FRONT_H))
+        for j in range(BACK_SLICES):
+            back.paste(leaf_back(wi, SPRING_FORMS[wi], SPRING_LOOK, j), (j * CELL_W, wi * BACK_H))
+    coil = Image.new('RGBA', (COIL_W * 3, COIL_H), (0, 0, 0, 0))
+    for i, h in enumerate((38, 46, 54)):
+        coil.paste(spring_coil(h), (i * COIL_W, 0))
+    return {'spring_front.png': front, 'spring_back.png': back, 'spring_coil.png': coil}
 
 
 def petiole():
@@ -414,6 +486,7 @@ def build_all():
         return {
             'leaf_front.png': fronts(),
             'leaf_back.png': backs(),
+            **spring_sheets(),
             'petiole.png': petiole(),
             'leaf_extra.png': extras(),
             'shoot.png': shoot(),
