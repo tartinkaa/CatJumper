@@ -40,17 +40,16 @@ func _draw() -> void:
 	var half := H * 0.5
 
 	if front:
-		# homloklap: felül a padló világos éle, alatta a világító csempék
-		# oldala (az első csempesor színeivel), legalul a lap sötét alja
+		# homloklap: a világító csempék oldala (az első csempesor színeivel)
+		# egészen a lap felső éléig, legalul a lap sötét alja
 		draw_rect(Rect2(x0, 0, w, H), face.darkened(0.35))
 		for t in tiles:
 			var xa := roundf(x0 + t * tw)
 			var xb := roundf(x0 + (t + 1) * tw)
 			var tone := _tone(tones, t, row)
-			draw_rect(Rect2(xa + 1, 2, xb - xa - 1, H - 4), tone)
-			draw_rect(Rect2(xa + 1, 2, xb - xa - 1, 1), tone.lightened(0.35))
+			draw_rect(Rect2(xa + 1, 0, xb - xa - 1, H - 2), tone)
+			draw_rect(Rect2(xa + 1, 0, xb - xa - 1, 1), tone.lightened(0.35))
 			draw_rect(Rect2(xa + 1, H - 4, xb - xa - 1, 2), tone.darkened(0.25))
-		draw_rect(Rect2(x0, 0, w, 2), style["edge"])
 		draw_rect(Rect2(x0, 0, 1, H), face.darkened(0.35))
 		draw_rect(Rect2(x0 + w - 1, 0, 1, H), face.darkened(0.35))
 		return

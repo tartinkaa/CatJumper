@@ -451,8 +451,8 @@ def disco_post_top():
     w, h = 18, 3
     c = Canvas(w, h)
     c.fill(c.rect(0, 0, w, h), VELVET.line)
-    c.fill(c.rect(1, 0, w - 1, 2), rgb('#ff4fa3'))
-    c.fill(c.rect(1, 0, w - 1, 1), rgb('#ffb3da'))
+    c.fill(c.rect(1, 0, w - 1, 2), VELVET[2])
+    c.fill(c.rect(1, 0, w - 1, 1), VELVET[3])
     return c
 
 
