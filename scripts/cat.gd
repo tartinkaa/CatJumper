@@ -40,6 +40,7 @@ const FRAME_FALL := 7
 
 # --- Rétegek (lásd depth.gd): a játéksík a 0., a lapok és padlók homlokéle a 26. ---
 const LAYER_STANDING := 1       # az ellenségek előtt, de a lap két elülső szelete mögött
+const LAYER_ON_LEAF := 27       # a paszuly levelén a homlokkép előtt is, hogy a lába ne süllyedjen a levélbe
 const LAYER_AIRBORNE := 500     # minden platform és padló előtt (a kijelző a 3000.)
 
 var dir := 1
@@ -56,6 +57,7 @@ var _zzz: Sprite2D
 var _shape: CollisionShape2D
 var ground: Object = null       # amin éppen áll (levegőben null)
 var ground_dip := 0.0           # a paszuly rugózó levele ennyivel süllyedt meg alatta (csak a rajzhoz)
+var _on_leaf := false           # a paszuly egy levelén áll
 var _was_rising := false
 
 
@@ -146,7 +148,9 @@ func _physics_process(delta: float) -> void:
 	if not alive:
 		velocity.x = 0.0
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
+		var drop_speed := velocity.y
 		move_and_slide()
+		_update_ground(drop_speed)
 		_update_sprite()
 		return
 	_spend(DRAIN_PER_SEC * delta)
@@ -177,7 +181,8 @@ func _update_ground(fall_speed: float) -> void:
 		return
 	ground = now
 	ground_dip = 0.0
-	if now is Node and now.is_in_group("bean_leaf"):
+	_on_leaf = now is Node and now.is_in_group("bean_leaf")
+	if _on_leaf:
 		now.land(self, fall_speed)
 
 
@@ -199,8 +204,12 @@ func _ledge_help() -> void:
 
 
 func _update_sprite() -> void:
-	# a levegőben mindennek az elején, talajt fogva a lap széle mögött
-	_layer.layer = LAYER_STANDING if is_on_floor() else LAYER_AIRBORNE
+	# a levegőben mindennek az elején, talajt fogva a lap széle mögött,
+	# a paszuly levelén viszont a levél előtt, hogy a lába is látsszon
+	if not is_on_floor():
+		_layer.layer = LAYER_AIRBORNE
+	else:
+		_layer.layer = LAYER_ON_LEAF if _on_leaf else LAYER_STANDING
 	_visual.position = global_position
 	var tired := is_tired() or not alive
 	var col := int(walk_phase) % WALK_FRAMES
