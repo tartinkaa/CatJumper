@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu80252vsrhi3"
-path="res://.godot/imported/rooftops.png-33618650aa88d02d482a1f1ced14de30.ctex"
+uid="uid://bqq121tef18wx"
+path="res://.godot/imported/city_near.png-9c694dee300c2c7219358004c4ac7af1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/roof/rooftops.png"
-dest_files=["res://.godot/imported/rooftops.png-33618650aa88d02d482a1f1ced14de30.ctex"]
+source_file="res://assets/roof/city_near.png"
+dest_files=["res://.godot/imported/city_near.png-9c694dee300c2c7219358004c4ac7af1.ctex"]
 
 [params]
 

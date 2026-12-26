@@ -2,7 +2,7 @@
 
 A képek az assets/roof/ mappába kerülnek (lásd make_art.py):
   parapet.png     a tető hátsó mellvédje, vízszintesen csempézhető
-  rooftops.png    a szomszéd házak teteje a háttérben, csempézhető
+  city_*.png      a háttérben látszó város három rétege (lásd city.py)
   cloud_floor.png a felhőszintek "padlója", csempézhető
   smoke.png       a kémény füstje (3 képkocka)
   pigeon.png      galamb, a tető saját ellensége (4 képkocka)
@@ -569,66 +569,6 @@ def flower_box():
     return c
 
 
-def rooftops_tile():
-    """A szomszéd házak teteje párás kékben (középső háttér); vízszintesen csempézhető."""
-    w, h = 256, 150
-    c = Canvas(w, h)
-    rnd = random.Random(2026)
-    far = ['#a3c6de', '#90b6d2']
-    mid = ['#7ba0c0', '#688db0', '#587ca0', '#496c8f']
-    lit = '#f6e7a8'
-    # hátsó sor: magasabb, halványabb házak
-    x = 0
-    while x < w:
-        bw = rnd.choice([26, 32, 38])
-        bh = rnd.randint(70, 118)
-        x1 = min(w, x + bw)
-        c.fill(c.rect(x, h - bh, x1, h), rgb(far[0]))
-        c.fill(c.rect(x1 - 3, h - bh, x1, h), rgb(far[1]))
-        for yy in range(h - bh + 5, h - 4, 7):
-            for xx in range(x + 3, x1 - 5, 6):
-                c.fill(c.rect(xx, yy, xx + 3, yy + 4), rgb(far[1]))
-        if rnd.random() < 0.5 and x + 12 < w:
-            c.fill(c.rect(x + 8, h - bh - 9, x + 9, h - bh), rgb(far[1]))
-            c.fill(c.rect(x + 5, h - bh - 8, x + 12, h - bh - 7), rgb(far[1]))
-        x += bw + rnd.choice([0, 3, 8])
-    # első sor: közelebbi tetők kéménnyel, antennával, víztartállyal
-    x = -10
-    while x < w:
-        bw = rnd.choice([44, 52, 60, 70])
-        bh = rnd.randint(34, 78)
-        x0c, x1 = max(0, x), min(w, x + bw)
-        top = h - bh
-        c.fill(c.rect(x0c, top, x1, h), rgb(mid[0]))
-        c.fill(c.rect(x0c, top, x1, top + 3), rgb(mid[1]))            # mellvéd
-        c.fill(c.rect(x0c, top + 3, x1, top + 4), rgb(mid[2]))
-        c.fill(c.rect(max(0, x1 - 5), top, x1, h), rgb(mid[1]))
-        for yy in range(top + 8, h - 3, 9):
-            c.fill(c.rect(x0c, yy + 7, x1, yy + 8), rgb(mid[1]))
-            for xx in range(x + 4, x + bw - 8, 8):
-                if xx < 0 or xx + 5 > w:
-                    continue
-                colr = lit if rnd.random() < 0.12 else mid[2]
-                c.fill(c.rect(xx, yy, xx + 5, yy + 5), rgb(colr))
-                c.px(xx, yy, rgb(mid[1]) if colr != lit else rgb('#fff6cf'))
-        kind = rnd.choice(['chimney', 'antenna', 'tank', 'none', 'antenna', 'chimney'])
-        px0 = x + rnd.randint(6, max(7, bw - 22))
-        if 0 <= px0 and px0 + 14 < w:
-            if kind == 'chimney':
-                c.fill(c.rect(px0, top - 10, px0 + 7, top), rgb(mid[2]))
-                c.fill(c.rect(px0 - 1, top - 12, px0 + 8, top - 10), rgb(mid[3]))
-            elif kind == 'antenna':
-                c.fill(c.rect(px0 + 4, top - 18, px0 + 5, top), rgb(mid[3]))
-                c.fill(c.rect(px0, top - 16, px0 + 9, top - 15), rgb(mid[3]))
-                c.fill(c.rect(px0 + 1, top - 12, px0 + 8, top - 11), rgb(mid[3]))
-            elif kind == 'tank':
-                c.fill(c.rect(px0 + 1, top - 6, px0 + 2, top), rgb(mid[3])); c.fill(c.rect(px0 + 11, top - 6, px0 + 12, top), rgb(mid[3]))
-                c.fill(c.rect(px0, top - 17, px0 + 13, top - 6), rgb(mid[2]))
-                c.fill(c.poly([(px0 - 1, top - 17), (px0 + 6.5, top - 22), (px0 + 14, top - 17)]), rgb(mid[3]))
-        x += bw + rnd.choice([2, 6, 12])
-    return c
-
-
 def cloud_floor():
     """Felhőpad: gomolygó felhősáv, amelyen járni lehet. 96 px széles, csempézhető."""
     w, h = 96, 30
@@ -721,7 +661,6 @@ def build_all():
     from px import sheet
     files = {
         'parapet.png': parapet(),
-        'rooftops.png': rooftops_tile(),
         'cloud_floor.png': cloud_floor(),
         'smoke.png': sheet(smoke_frames()),
         'pigeon.png': sheet(pigeon_frames()),

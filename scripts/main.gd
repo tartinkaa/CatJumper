@@ -8,6 +8,7 @@ const LevelGenerator := preload("res://scripts/level_generator.gd")
 const WallLayer := preload("res://scripts/wall_layer.gd")
 const FloorLayer := preload("res://scripts/floor_layer.gd")
 const SkyLayer := preload("res://scripts/sky_layer.gd")
+const CityLayer := preload("res://scripts/city_layer.gd")
 const RoofLayer := preload("res://scripts/roof_layer.gd")
 const BeanPlan := preload("res://scripts/bean_plan.gd")
 const BeanLayer := preload("res://scripts/bean_layer.gd")
@@ -23,6 +24,7 @@ var wall: Node
 var floor_layer: Node
 var bean: Node
 var sky: Node
+var city: Node
 var roof: Node
 var cat: CharacterBody2D
 var camera: Camera2D
@@ -52,6 +54,11 @@ func _ready() -> void:
 	wall.seed_value = seed_value
 	add_child(wall)
 	wall.build()
+
+	city = CityLayer.new()
+	city.depth = depth
+	add_child(city)
+	city.build()
 
 	roof = RoofLayer.new()
 	roof.depth = depth
@@ -116,6 +123,7 @@ func _update_view() -> void:
 	var v := _view_size()
 	sky.update_around(c, v)
 	wall.update_around(c, v)
+	city.update_around(c, v)
 	roof.update_around(c, v)
 	bean.update_around(c, v)
 	floor_layer.update_around(c, v)

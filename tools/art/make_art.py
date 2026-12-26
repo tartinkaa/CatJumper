@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image
 from px import sheet
-import cat, critters, env, hud, themes, roof, posts
+import cat, critters, env, hud, themes, roof, city, posts
 import themes_upper, posts_upper, lab_critters, bean, bean_pads
 
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'assets'))
@@ -66,7 +66,7 @@ print('bean: kész')
 
 # háztető és felhőszintek: assets/roof/...
 os.makedirs(os.path.join(OUT, 'roof'), exist_ok=True)
-for name, cv in roof.build_all().items():
+for name, cv in {**roof.build_all(), **city.build_all()}.items():
     (cv if isinstance(cv, Image.Image) else cv.image()).save(os.path.join(OUT, 'roof', name))
 print('roof: kész')
 
