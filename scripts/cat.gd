@@ -50,6 +50,7 @@ var next_is_jump := true
 var invuln := 0.0
 var alive := true
 var walk_phase := 0.0
+var launched := false           # az ugratós levél dobta föl, és még emelkedik
 var _layer: CanvasLayer         # Cini rajza saját rétegen van, hogy ugráskor előre kerülhessen
 var _visual: Node2D
 var _sprite: Sprite2D
@@ -102,12 +103,15 @@ func tap() -> void:
 		return
 	var on_floor := is_on_floor()
 	if next_is_jump:
+		if velocity.y < -JUMP_VELOCITY:
+			return      # az ugratós levél gyorsabban viszi föl: egy ugrás most csak fékezné
 		var cost := JUMP_COST if on_floor else AIR_JUMP_COST
 		if energy < cost:
 			action_failed.emit("jump")
 			return
 		_spend(cost)
 		velocity.y = -JUMP_VELOCITY
+		launched = false
 	else:
 		var cost := TURN_COST if on_floor else AIR_TURN_COST
 		if energy < cost:
@@ -123,12 +127,21 @@ func _spend(amount: float) -> void:
 		energy = maxf(0.0, energy - amount)
 
 
+## Az ugratós levél (bean_leaf.gd) fölhajítja Cinit az adott magasságig. Ingyen
+## van, és amíg emelkedik, az ellenségek nem bántják.
+func launch(top_y: float) -> void:
+	if not alive:
+		return
+	velocity.y = -sqrt(2.0 * GRAVITY * maxf(0.0, global_position.y - top_y))
+	launched = true
+
+
 func add_energy(amount: float) -> void:
 	energy = minf(MAX_ENERGY, energy + amount)
 
 
 func hurt(amount := 1) -> void:
-	if invuln > 0.0 or not alive:
+	if invuln > 0.0 or launched or not alive:
 		return
 	hearts -= amount
 	invuln = HURT_INVULN
@@ -163,6 +176,7 @@ func _physics_process(delta: float) -> void:
 	if _was_rising and velocity.y >= 0.0 and not is_on_floor():
 		_ledge_help()
 	_was_rising = velocity.y < 0.0
+	launched = launched and _was_rising
 	if is_on_floor():
 		walk_phase += delta * 11.0
 	_update_sprite()

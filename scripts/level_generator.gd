@@ -348,8 +348,12 @@ func _build_bean(nodes: Array, section: int, story: int, rules: Dictionary, rng:
 			leaf.color = color
 			leaf.form = shape
 			leaf.extra = rng.randi_range(0, BeanLeaf.EXTRAS - 1) if rng.randf() < LEAF_EXTRA_CHANCE else -1
+			if l["spring"]:
+				leaf.extra = -1
 			depth.world.add_child(leaf)
 			nodes.append(leaf)
+			if l["spring"]:
+				continue      # az ugratós levélen nincs se ellenség, se jutifali
 
 			var x: float = l["x"]
 			var y: float = l["y"]
