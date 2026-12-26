@@ -14,8 +14,8 @@ Minden szélességhez SHAPES forma és len(LOOKS) színváltozat készül.
   leaf_front.png   soronként egy levél: (szín * SHAPES + forma) * szélességek + szélesség
   leaf_back.png    ugyanígy, oszloponként egy-egy szelet elölről hátrafelé
   petiole.png      levélnyél: a szárból ível fel a levél tövéhez
-  spring_front.png, spring_back.png   a ritka ugratós levél (pink, arany szegéllyel
-                   és fölfelé mutató nyilakkal): soronként egy szélesség, mint fent
+  spring_front.png, spring_back.png   a ritka ugratós levél (pink, arany
+                   szegéllyel): soronként egy szélesség, mint fent
   spring_coil.png  az ugratós levél alatti rugó, 3 állás: összenyomva, nyugalomban, kinyúlva
   leaf_extra.png   apró díszek a levelen: katica, babhüvely, virág, csiga, hernyó
   shoot.png        a vékony hajtás fonott szára (függőlegesen ismétlődik)
@@ -230,7 +230,7 @@ COIL_W, COIL_H = 30, 60
 
 
 def spring_front(wi):
-    """Az ugratós levél eleje: arany szegély és fölfelé mutató nyilak."""
+    """Az ugratós levél eleje: pink levél arany szegéllyel."""
     w = WIDTHS[wi]
     shape = SPRING_FORMS[wi]
     im = np.array(leaf_front(wi, shape, SPRING_LOOK))
@@ -243,15 +243,6 @@ def spring_front(wi):
                 im[SURFACE + k, x] = col
         im[SURFACE, x] = GOLD[3]
         im[SURFACE + 1, x] = GOLD[2]
-    mid = w // 2
-    for cx in (mid - 30, mid, mid + 30):                   # dupla nyíl, a középső nagyobb
-        size = 8 if cx == mid else 6
-        for top in (6, 13):
-            for d in range(-size, size + 1):
-                for t in range(4):
-                    y = top + abs(d) + t
-                    if 0 <= cx + d < w and y < depth[cx + d] - 4:
-                        im[SURFACE + y, cx + d] = GOLD[3] if t < 2 else (GOLD[2] if t == 2 else SPRING[0])
     return Image.fromarray(im)
 
 
