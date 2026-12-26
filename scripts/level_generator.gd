@@ -365,11 +365,11 @@ func _build_bean(nodes: Array, section: int, story: int, rules: Dictionary, rng:
 				enemy_row = l["row"]
 				var near: float = l["stem"] + side * LEAF_SAFE
 				var far: float = x + side * (w * 0.5 - 40.0)
-				nodes.append(_add_enemy(_enemy_kind(rules, rng), (near + far) * 0.5, y, minf(near, far), maxf(near, far)))
+				nodes.append(_add_enemy(_enemy_kind(rules, rng), (near + far) * 0.5, y, minf(near, far), maxf(near, far), true))
 			elif rng.randf() < float(rules["mouse_chance"]):
-				_add_pickup(nodes, "mouse", Vector2(x + side * rng.randf_range(-0.1, 0.25) * w, y), key)
+				_add_pickup(nodes, "mouse", Vector2(x + side * rng.randf_range(-0.1, 0.25) * w, y), key, true)
 			elif rng.randf() < float(rules["treat_chance"]):
-				_add_pickup(nodes, "treat", Vector2(x + side * rng.randf_range(-0.2, 0.3) * w, y - 36.0), key)
+				_add_pickup(nodes, "treat", Vector2(x + side * rng.randf_range(-0.2, 0.3) * w, y - 36.0), key, true)
 
 
 ## grow: mennyire nőtte be a paszuly a szintet (0..1): ekkora eséllyel
@@ -484,20 +484,21 @@ func _enemy_kind(rules: Dictionary, rng: RandomNumberGenerator) -> String:
 	return String(rules["dog_kind"]) if rng.randf() < float(rules["dog_share"]) else "vacuum"
 
 
-func _add_enemy(kind: String, x: float, y: float, lx: float, rx: float) -> Node:
+## on_leaf: a paszuly levelén áll, ezért a levél elé rajzolódik.
+func _add_enemy(kind: String, x: float, y: float, lx: float, rx: float, on_leaf := false) -> Node:
 	var e := Enemy.new()
 	e.setup(kind, lx, rx)
 	e.position = Vector2(x, y)
-	depth.world.add_child(e)
+	(depth.leaf_actors() if on_leaf else depth.world).add_child(e)
 	return e
 
 
-func _add_pickup(nodes: Array, kind: String, pos: Vector2, key: String) -> void:
+func _add_pickup(nodes: Array, kind: String, pos: Vector2, key: String, on_leaf := false) -> void:
 	if _collected.has(key):
 		return
 	var p := Pickup.new()
 	p.setup(kind, key)
 	p.position = pos
 	p.collected.connect(func(k: String) -> void: _collected[k] = true)
-	depth.world.add_child(p)
+	(depth.leaf_actors() if on_leaf else depth.world).add_child(p)
 	nodes.append(p)

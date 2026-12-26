@@ -40,7 +40,7 @@ const FRAME_FALL := 7
 
 # --- Rétegek (lásd depth.gd): a játéksík a 0., a lapok és padlók homlokéle a 26. ---
 const LAYER_STANDING := 1       # az ellenségek előtt, de a lap két elülső szelete mögött
-const LAYER_ON_LEAF := 27       # a paszuly levelén a homlokkép előtt is, hogy a lába ne süllyedjen a levélbe
+const LAYER_ON_LEAF := 28       # a paszuly levelén a homlokkép és a levélen álló ellenségek előtt (depth.gd leaf_actors)
 const LAYER_AIRBORNE := 500     # minden platform és padló előtt (a kijelző a 3000.)
 
 var dir := 1

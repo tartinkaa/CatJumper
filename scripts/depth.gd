@@ -10,10 +10,12 @@
 ## rajzpixel egyforma méretű marad (éles pixelgrafika minden mélységben).
 extends Node
 
+const LAYER_LEAF_ACTORS := 27  # a levelek homlokképe (26.) előtt, a levélen álló Cini (28.) mögött
 const PX := 2.0            # egy rajzpixel ennyi képernyőpixel (720 széles alapnál)
 
 var world: Node2D          # az 1.0 mélységű játéksík (a gyökér-vászon)
 var _layers := {}
+var _leaf_actors: CanvasLayer
 
 
 func layer(s: float) -> Node:
@@ -28,6 +30,17 @@ func layer(s: float) -> Node:
 		add_child(cl)
 		_layers[key] = cl
 	return _layers[key]
+
+
+## A paszuly levelein járó ellenségek és egerek rétege: a játéksík mélységében
+## van, de a levél elé rajzolódik, hogy a lábuk ne süllyedjen a levélbe.
+func leaf_actors() -> Node:
+	if _leaf_actors == null:
+		_leaf_actors = CanvasLayer.new()
+		_leaf_actors.layer = LAYER_LEAF_ACTORS
+		_leaf_actors.follow_viewport_enabled = true
+		add_child(_leaf_actors)
+	return _leaf_actors
 
 
 static func art_scale(s: float) -> Vector2:
