@@ -34,12 +34,12 @@ const TYPES := {
 		"speed_min": 130.0, "speed_max": 175.0, "anim": 0.10,
 		"damage": 1, "box": Vector2(58, 26),
 	},
-	# laboráns: fehér köpenyben, védőszemüvegben, kezében bugyborékoló lombik
+	# törpe laboráns: tüskés kék haj, szürke védőszemüveg, fehér köpeny, kezében bugyborékoló lombik
 	"labor": {
 		"sheet": preload("res://assets/labor.png"), "hframes": 6,
-		"frame_size": Vector2(44, 58), "feet_row": 56,
+		"frame_size": Vector2(52, 62), "feet_row": 60,
 		"speed_min": 70.0, "speed_max": 100.0, "anim": 0.10,
-		"damage": 2, "box": Vector2(44, 84),
+		"damage": 2, "box": Vector2(52, 86),
 	},
 	# galamb: a háztető és a felhők ellensége; a levegőben repül ide-oda, hullámozva
 	"pigeon": {
