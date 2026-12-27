@@ -22,7 +22,7 @@ TAG = rgb('#f2c230')
 
 COAT = Ramp(['#aeb9c4', '#d3dbe3', '#eef2f6', '#ffffff'], '#56616e')
 COAT_FAR = Ramp(['#8f9aa6', '#aeb9c4', '#c9d2db', '#dde3e9'], '#4a545f')
-GOB = Ramp(['#177a50', '#22a468', '#42cc86', '#9af0b8'], '#0b3d2b')            # a manó smaragdzöld bőre (a paszuly sárgászöldjétől elüt)
+GOB = Ramp(['#2e7a25', '#4da633', '#7acd4b', '#b7ee7f'], '#174414')            # a manó bőre: a főzet (GOO) és a paszulyszár (bean.py STALK) zöldjének közepe
 HAIR = Ramp(['#2f6db5', '#4a9ae0', '#7cc3f5', '#c2e8ff'], '#173a63')
 PANTS = Ramp(['#243a4a', '#33556a', '#48738a', '#6a97ad'], '#12202a')
 PANTS_FAR = Ramp(['#1a2c38', '#243a4a', '#33556a', '#48738a'], '#12202a')
