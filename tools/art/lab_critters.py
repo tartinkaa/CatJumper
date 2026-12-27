@@ -4,8 +4,8 @@
   rat.png    6 képkocka, 40x24 (talpvonal: 22. sor) – "csuklyás" laborpatkány:
              fehér test, sötét fej és hátcsík (így a világos szobában is jól
              látszik), piros szem, a fülében sárga sorszámos jelölő
-  labor.png  6 képkocka, 60x72 (talpvonal: 70. sor) – tömzsi, torz testű
-             (púpos, pocakos, görbe lábú) laboráns fehér köpenyben, égnek álló, tüskés kék hajjal és szürke védőszemüveggel, kezében
+  labor.png  6 képkocka, 60x72 (talpvonal: 70. sor) – zöld manó laboráns
+             (hegyes fül, hosszú orr, vékony végtagok) fehér köpenyben, égnek álló, tüskés kék hajjal és szürke védőszemüveggel, kezében
              bugyborékoló zöld lombik
 """
 import math
@@ -22,7 +22,7 @@ TAG = rgb('#f2c230')
 
 COAT = Ramp(['#aeb9c4', '#d3dbe3', '#eef2f6', '#ffffff'], '#56616e')
 COAT_FAR = Ramp(['#8f9aa6', '#aeb9c4', '#c9d2db', '#dde3e9'], '#4a545f')
-SKIN = Ramp(['#c98a62', '#e6aa7e', '#f6c9a0', '#ffe2c4'], '#7a4a2e')
+GOB = Ramp(['#177a50', '#22a468', '#42cc86', '#9af0b8'], '#0b3d2b')            # a manó smaragdzöld bőre (a paszuly sárgászöldjétől elüt)
 HAIR = Ramp(['#2f6db5', '#4a9ae0', '#7cc3f5', '#c2e8ff'], '#173a63')
 PANTS = Ramp(['#243a4a', '#33556a', '#48738a', '#6a97ad'], '#12202a')
 PANTS_FAR = Ramp(['#1a2c38', '#243a4a', '#33556a', '#48738a'], '#12202a')
@@ -33,6 +33,8 @@ GOO = Ramp(['#2f8a1f', '#55b82c', '#8ee04a', '#d2ff8a'], '#174d10')
 GLASS = (214, 238, 246, 255)
 GLASS_LINE = (70, 110, 130, 255)
 INK = rgb('#231518')
+for _r in (GOB, GOGGLE):                    # a saját körvonalszínükkel rajzolt részek mellett is ez legyen a körvonal
+    Ramp.registry[_r.line] = _r.line
 
 
 # ---------------------------------------------------------------- patkány
@@ -146,96 +148,102 @@ def labor_hair(c, hx, hy):
 
 
 def labor_frame(phase):
-    """Fehér köpenyes, tömzsi, torz testű laboráns: púpos hát, nagy pocak,
-    féloldalas köpeny, vaskos karok, rövid görbe lábak, tüskés kék haj, szürke védőszemüveg, sárga gumikesztyű; siet, és
-    maga előtt egy bugyborékoló zöld lombikot egyensúlyoz."""
+    """Zöld manó laboráns: nagy fej hosszú, hegyes füllel és orral, vigyorgó
+    száj, vékony végtagok, nagy kéz és hegyes orrú cipő. A ruhája a régi:
+    fehér köpeny, sárga gumikesztyű; tüskés kék haj, szürke védőszemüveg.
+    Siet, és maga előtt egy bugyborékoló zöld lombikot egyensúlyoz."""
     W, H, g = 60, 72, 70
     c = Canvas(W, H)
     bob = -1 if math.sin(2 * phase + 0.6) > 0.3 else 0
-    bx, by = 28.0, 45.0 + bob                      # a törzs közepe
+    bx, by = 27.0, 45.0 + bob                      # a törzs közepe
 
     def step(ph):
-        return 4.6 * math.cos(ph), max(0.0, -math.sin(ph)) * 3.0
+        return 5.4 * math.cos(ph), max(0.0, -math.sin(ph)) * 3.6
 
-    def leg(hipx, ph, far):                        # rövid, vaskos, görbe láb: a térde kifelé áll
+    def leg(hipx, ph, far):                        # vékony láb, behajlított térd, nagy cipő
         dx, lift = step(ph)
         ramp = PANTS_FAR if far else PANTS
         fx, fy = hipx + dx, g - lift
-        kx, ky = (hipx + fx) / 2 + (-2.6 if far else 2.8), (by + 11 + fy) / 2
-        m = c.capsule(hipx, by + 11, kx, ky, 4.4, 4.0) | c.capsule(kx, ky, fx, fy - 2.8, 4.0, 2.9)
-        c.tube(m, kx, by + 11, kx, fy - 2.5, 4.4, ramp)
-        shoe = c.ellipse(fx + 1.6, fy - 1.7, 5.0, 2.6) | c.rect(fx - 2.8, fy - 3.2, fx + 2.6, fy)
-        c.ball(shoe, fx + 1.2, fy - 2.0, 5.4, 3.0, SHOE, thr=(0.3, 0.55, 0.92))
+        kx, ky = (hipx + fx) / 2 + 2.2, (by + 9 + fy) / 2 - 0.5
+        m = c.capsule(hipx, by + 9, kx, ky, 2.5, 2.1) | c.capsule(kx, ky, fx, fy - 2.6, 2.1, 1.8)
+        c.tube(m, hipx, by + 9, fx, fy - 2.4, 2.5, ramp)
+        shoe = (c.ellipse(fx + 1.6, fy - 1.7, 4.6, 2.3) | c.rect(fx - 2.4, fy - 3.2, fx + 2.0, fy)
+                | c.poly([(fx + 2.0, fy - 3.6), (fx + 9.0, fy - 1.6), (fx + 2.0, fy)]))            # hosszú, hegyes orrú cipő
+        c.ball(shoe, fx + 1.6, fy - 2.2, 7.0, 3.2, SHOE, thr=(0.3, 0.55, 0.92))
 
-    # túloldali láb és kar (a hátsó kar hosszabb, lelóg)
-    leg(bx - 5.0, phase + math.pi, True)
-    sw = math.sin(phase) * 2.4
-    far_arm = c.capsule(bx - 10, by - 5, bx - 13.5 - sw * 0.5, by + 2, 3.8, 3.4) | c.capsule(bx - 13.5 - sw * 0.5, by + 2, bx - 13 - sw, by + 9, 3.4, 2.9)
-    c.tube(far_arm, bx - 12, by - 5, bx - 13.2 - sw, by + 9, 3.8, COAT_FAR)
-    c.fill(c.ellipse(bx - 13.0 - sw, by + 11, 3.2, 3.0), GLOVE[1])
+    # túloldali láb és kar
+    leg(bx - 2.2, phase + math.pi, True)
+    sw = math.sin(phase) * 3.2
+    far_arm = c.capsule(bx - 3, by - 7, bx - 7.5 - sw, by + 3.5, 2.3, 2.0)
+    c.tube(far_arm, bx - 3, by - 7, bx - 7.5 - sw, by + 3.5, 2.3, COAT_FAR)
+    far_hand = c.ellipse(bx - 8.0 - sw, by + 5.6, 3.1, 2.9)
+    c.ball(far_hand, bx - 8.4 - sw, by + 5.0, 3.4, 3.2, GLOVE, thr=(0.45, 0.75, 0.97))
 
     # innenső láb (a combját takarja a köpeny)
-    leg(bx + 5.0, phase, False)
+    leg(bx + 2.2, phase, False)
 
-    # köpeny: púpos hát, előredomborodó pocak, ferde alja kicsit lobog
-    fl = math.sin(phase * 2) * 0.8
-    chest = c.ellipse(bx, by - 5.5, 11.5, 8.8)
-    belly = c.ellipse(bx + 3.0, by + 4.5, 13.4, 9.8)
-    hump = c.ellipse(bx - 7.5, by - 7.0, 7.6, 7.6)
-    skirt = c.poly([(bx - 12.0, by - 3), (bx + 14.0, by + 3), (bx + 13.0 + fl, by + 13), (bx - 12.5 - fl, by + 16)])
-    coat = chest | belly | hump | skirt
-    c.ball(coat, bx - 0.5, by + 0.5, 16.5, 17.0, COAT)
-    c.ball(belly & (c.X > bx - 4) & (c.Y > by - 2), bx + 3.0, by + 4.0, 14.5, 11.0, COAT)
-    c.ball(hump, bx - 7.0, by - 6.0, 9.5, 9.5, COAT, thr=(0.34, 0.60, 0.86))
-    fold = c.edge_of(hump, ((1, 0), (0, 1))) & (c.X < bx - 1) & (c.Y > by - 6)
-    c.fill(fold, COAT[0])                                                        # a púp alatti redő
-    # gomboláspánt: a pocakon ívesen fut, a gombok feszülnek
-    placket = c.curve([(bx + 4.5, by - 9), (bx + 7.0, by - 3), (bx + 8.2, by + 3), (bx + 7.6, by + 9), (bx + 6.4, by + 16)], 0.7)
-    c.fill(placket & coat, COAT[1])
-    for gx, gy in ((7, -4), (9, 2), (8, 8)):
-        c.pxs([(int(bx + gx), int(by + gy)), (int(bx + gx) + 1, int(by + gy))], COAT[0])
-    c.fill(c.rect(bx - 7, by + 4, bx, by + 5) & coat, COAT[0])                   # zseb
-    c.fill(c.rect(bx - 7, by + 5, bx, by + 10) & coat, COAT[1])
-    for px_, col in ((bx - 6, '#c8323c'), (bx - 4, '#2f69b0')):                  # tollak a zsebben
-        c.pxs([(int(px_), int(by + 2)), (int(px_), int(by + 3))], rgb(col))
-    c.fill(c.rect(bx - 5, by - 5, bx - 1, by - 2) & coat, rgb('#2f69b0'))        # névkitűző
-    c.pxs([(int(bx - 4), int(by - 4)), (int(bx - 3), int(by - 4))], (255, 255, 255, 255))
-    c.fill(c.edge_of(skirt, ((0, 1),)) & coat & (c.Y > by + 10), COAT[0])        # a köpeny alsó szegélye
-    # gallér (a nyaka szinte nincs is, a feje a vállai között ül)
-    c.fill(c.rect(bx, by - 16, bx + 6, by - 12), SKIN[0])
-    for pts, tone in (([(bx - 3.6, by - 14.5), (bx + 3.0, by - 14.5), (bx + 0.6, by - 7.4)], COAT[3]),
-                      ([(bx + 9.4, by - 14.5), (bx + 3.0, by - 14.5), (bx + 5.2, by - 7.4)], COAT[2])):
+    # köpeny: keskeny váll, kicsit görbe hát, a túl nagy köpeny alja hátrafelé lobog
+    fl = math.sin(phase * 2) * 1.0
+    coat = (c.poly([(bx - 6.0, by - 10.5), (bx + 6.6, by - 10.5), (bx + 7.6, by + 2), (bx + 8.6 + fl * 0.5, by + 12.5),
+                    (bx - 12.5 - fl, by + 12.5), (bx - 8.6, by + 2)])
+            | c.ellipse(bx - 0.4, by - 9.2, 7.0, 3.6) | c.ellipse(bx - 4.6, by - 5.0, 5.2, 6.4))
+    c.ball(coat, bx - 2.5, by, 12.5, 17.5, COAT)
+    c.fill(c.rect(bx + 2.5, by - 9, bx + 3.5, by + 12.5) & coat, COAT[1])        # gomboláspánt
+    for k in range(3):
+        c.pxs([(int(bx + 4.5), int(by - 4 + k * 5)), (int(bx + 4.5), int(by - 3 + k * 5))], COAT[0])   # gombok
+    c.fill(c.rect(bx - 6, by + 3, bx - 1, by + 4) & coat, COAT[0])               # zseb
+    c.fill(c.rect(bx - 6, by + 4, bx - 1, by + 9) & coat, COAT[1])
+    for px_, col in ((bx - 5, '#c8323c'), (bx - 3, '#2f69b0')):                  # tollak a zsebben
+        c.pxs([(int(px_), int(by + 1)), (int(px_), int(by + 2))], rgb(col))
+    c.fill(c.rect(bx - 6, by - 6, bx - 2, by - 3) & coat, rgb('#2f69b0'))        # névkitűző
+    c.pxs([(int(bx - 5), int(by - 5)), (int(bx - 4), int(by - 5))], (255, 255, 255, 255))
+    c.fill(c.rect(bx - 14, by + 11.5, bx + 11, by + 12.5) & coat, COAT[0])       # a köpeny alsó szegélye
+    # nyak és gallér
+    c.fill(c.rect(bx + 0.5, by - 15, bx + 6.0, by - 10), GOB[0])
+    for pts, tone in (([(bx - 4.0, by - 11.5), (bx + 2.6, by - 11.5), (bx + 0.2, by - 5.6)], COAT[3]),
+                      ([(bx + 8.4, by - 11.5), (bx + 2.6, by - 11.5), (bx + 4.8, by - 5.6)], COAT[2])):
         lapel = c.poly(pts) & coat
         c.fill(lapel, tone)
-        c.fill(c.edge_of(lapel, ((0, 1), (-1, 0), (1, 0))) & (c.Y > by - 14), COAT[0])
+        c.fill(c.edge_of(lapel, ((0, 1), (-1, 0), (1, 0))) & (c.Y > by - 11), COAT[0])
 
-    # fej: nagy, kerek; égnek álló kék haj, szürke védőszemüveg
-    hx, hy = 31.0, 21.0 + bob
-    head = c.ellipse(hx, hy, 9.6, 9.2)
-    c.ball(head, hx - 1, hy - 1, 10.9, 10.4, SKIN)
+    # fej: nagy, előretolt manófej hegyes állal; égnek álló kék haj
+    hx, hy = 31.5, 21.0 + bob
+    head = c.ellipse(hx, hy, 9.6, 9.2) | c.ellipse(hx + 3.0, hy + 5.6, 6.6, 5.6) | c.poly([(hx - 1.0, hy + 9.0), (hx + 5.0, hy + 13.4), (hx + 9.0, hy + 8.0)])
+    c.ball(head, hx + 1.5, hy + 3.5, 15.0, 15.0, GOB, thr=(0.24, 0.42, 0.93))
     hair = labor_hair(c, hx, hy)
-    ear = c.ellipse(hx - 3.6, hy + 2.6, 2.0, 2.6)                                # fül
-    c.fill(ear, SKIN[2])
-    c.fill(c.edge_of(ear, ((0, 1), (-1, 0))), SKIN[0])
-    # szemüvegpánt és lencsék
+    # szemüvegpánt
     c.fill(c.rect(hx - 11, hy - 2, hx + 7, hy) & (head | hair), GOGGLE.line)
     c.fill(c.rect(hx - 11, hy - 2, hx + 7, hy - 1) & (head | hair), GOGGLE[0])
+    # nagy, hegyes fül: hátra és fölfelé áll, a haj elé rajzolva
+    ear = c.poly([(hx - 5.6, hy + 0.5), (hx - 8.5, hy - 4.5), (hx - 14.5, hy - 8.5), (hx - 10.5, hy + 1.5), (hx - 3.0, hy + 6.5)])
+    c.fill(c.edge_of(~ear) & c.filled(), GOB.line)
+    c.fill(ear, GOB[2])
+    c.fill(c.poly([(hx - 6.0, hy + 2.0), (hx - 8.8, hy - 1.5), (hx - 11.5, hy - 4.0), (hx - 9.0, hy + 1.0), (hx - 5.0, hy + 4.2)]) & ear, GOB[1])     # fülkagyló
+    c.fill(c.edge_of(ear, ((0, -1), (1, 0))) & (c.Y < hy), GOB[3])
+    # lencsék
     for lx in (hx + 1.5, hx + 7.5):
         c.fill(c.ellipse(lx, hy - 0.5, 3.6, 3.6), GOGGLE.line)
         inner = c.ellipse(lx, hy - 0.5, 2.6, 2.6)
         c.ball(inner, lx - 0.5, hy - 1.2, 3.0, 3.0, GOGGLE, thr=(0.25, 0.5, 0.8))
         c.pxs([(int(lx - 1.5), int(hy - 2)), (int(lx - 0.5), int(hy - 2)), (int(lx - 1.5), int(hy - 1))], (255, 255, 255, 255))
-    # orr, tátott száj (kapkodja a levegőt)
-    c.pxs([(int(hx + 9), int(hy + 3)), (int(hx + 10), int(hy + 3))], SKIN[1])
-    c.px(int(hx + 9), int(hy + 4), SKIN[0])
-    c.fill(c.rect(hx + 4, hy + 5, hx + 7, hy + 7), rgb('#7a2f2f'))
-    c.fill(c.rect(hx + 4, hy + 5, hx + 7, hy + 6), rgb('#ffffff'))               # fogak
+    # hosszú, hegyes, kicsit lefelé görbülő orr
+    nose = c.poly([(hx + 7.0, hy + 3.2), (hx + 11.5, hy + 3.6), (hx + 14.6, hy + 7.4), (hx + 7.0, hy + 7.0)])
+    c.fill(nose, GOB[2])
+    c.fill(c.edge_of(nose, ((0, -1),)), GOB[3])
+    c.fill(c.edge_of(nose, ((0, 1),)), GOB[1])                                  # az orr alja árnyékban
+    c.px(int(hx + 11), int(hy + 6), GOB[0])                                      # orrlyuk
+    # széles vigyor, az alsó állkapocsból két fog áll ki
+    my = hy + 9.0
+    c.fill(c.rect(hx + 0.0, my, hx + 8.0, my + 1.0) & head, GOB.line)
+    c.px(int(hx - 1), int(my - 1), GOB.line)
+    c.pxs([(int(hx + 2), int(my - 1)), (int(hx + 6), int(my - 1))], (255, 255, 255, 255))
+    c.fill(c.rect(hx + 1.0, my + 1.0, hx + 7.0, my + 2.0) & head, GOB[1])        # alsó ajak
 
-    # innenső kar előrenyújtva, benne a lombik
-    ax, ay = bx + 17.0, by + 0.5 + bob * 0.5
-    arm = c.capsule(bx + 7.5, by - 6.0, bx + 11.5, by + 2.0, 4.0, 3.6) | c.capsule(bx + 11.5, by + 2.0, ax, ay, 3.6, 2.9)
-    c.tube(arm, bx + 7.5, by - 6.0, ax, ay + 2, 4.0, COAT)
-    c.fill(c.edge_of(arm, ((0, 1), (-1, 0))) & coat, COAT[0])                    # a vaskos kar elválik a pocaktól
+    # innenső kar előrenyújtva: vékony ujj, nagy kesztyűs kéz, benne a lombik
+    ax, ay = bx + 15.5, by + 0.5 + bob * 0.5
+    arm = c.capsule(bx + 2.5, by - 6.5, bx + 8.5, by + 1.0, 2.6, 2.2) | c.capsule(bx + 8.5, by + 1.0, ax, ay, 2.2, 2.0)
+    c.tube(arm, bx + 2.5, by - 6.5, ax, ay + 1.5, 2.6, COAT)
+    c.fill(c.edge_of(arm, ((0, 1), (-1, 0))) & coat, COAT[0])                    # a kar elválik a törzstől
     # lombik
     fx, fy = ax + 4.6, ay + 1.7
     slosh = math.sin(phase * 2) * 1.2
@@ -247,8 +255,8 @@ def labor_frame(phase):
     c.fill(liq & (c.Y < fy - 3.6 + (c.X - fx) * 0.18 * slosh), GOO[3])
     c.fill(c.rect(fx - 2.2, fy - 13.6, fx + 2.2, fy - 12.5), GLASS)
     c.px(int(fx - 2), int(fy - 2), (255, 255, 255, 255))
-    glove = c.ellipse(ax + 0.9, ay + 0.9, 3.0, 2.8)
-    c.ball(glove, ax + 0.5, ay + 0.2, 3.2, 3.0, GLOVE)
+    glove = c.ellipse(ax + 0.6, ay + 0.9, 3.6, 3.3)
+    c.ball(glove, ax + 0.2, ay + 0.2, 3.8, 3.5, GLOVE)
 
     c.outline()
     # a lombik fölött buborékok szállnak
